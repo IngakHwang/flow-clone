@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+flow.db
+app/push_keys/
+*.log
