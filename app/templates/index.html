@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}내 프로젝트 — flow-clone{% endblock %}
+{% block content %}
+<section class="today-widget">
+  <h2>{{ icon('remind', size=15) }} 오늘 할 일</h2>
+  {% if today_tasks %}
+  <div class="today-list">
+    {% for t in today_tasks %}
+    <a class="today-item{{ ' overdue' if t['overdue'] else '' }}" href="/posts/{{ t['id'] }}">
+      <span class="today-proj">{{ t['project_title'] }}</span>
+      <span class="today-title">{{ t['title'] }}</span>
+      {% if t['status'] %}<span class="chip today-status" style="background:{{ t['status_color'] }}">{{ t['status'] }}</span>{% endif %}
+      <span class="today-due">{{ t['due'] }}{% if t['overdue'] %} · 기한 지남{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="hint">오늘 마감이거나 기한이 지난 담당 업무가 없습니다.</p>
+  {% endif %}
+</section>
+
+<section class="home-head">
+  <h1>참여중</h1>
+  {% if projects %}<span class="hint">왼쪽 색 보더 = 사이드바 프로젝트 색과 동일한 프로젝트 표시입니다.</span>{% endif %}
+</section>
+
+{% if projects %}
+<div class="cards">
+  {% set palette = ['#e5484d', '#1f6feb', '#f2b705', '#2f9e44', '#f76b15', '#ec4899'] %}
+  {% for p in projects %}
+  <a class="card proj" style="--accent:{{ palette[p['id'] % 6] }}" href="/projects/{{ p['id'] }}">
+    <span class="proj-star" aria-hidden="true">{{ icon('star', size=15) }}</span>
+    <strong>{{ p['title'] }}</strong>
+    {% if p['descr'] %}<p class="descr">{{ p['descr'] }}</p>{% endif %}
+    <span class="meta">{{ icon('org', size=13) }} 참여자 {{ p['n_members'] }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty home-empty">
+  <svg class="empty-illust" viewBox="0 0 96 72" width="96" height="72" fill="none"
+       stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="10" y="16" width="76" height="48" rx="6"/>
+    <path d="M10 27h76"/>
+    <circle cx="19" cy="21.5" r="1.4" fill="currentColor" stroke="none"/>
+    <circle cx="26" cy="21.5" r="1.4" fill="currentColor" stroke="none"/>
+    <path d="M28 42h40M28 50h26" stroke-dasharray="3 4"/>
+  </svg>
+  <b>아직 참여 중인 프로젝트가 없습니다.</b>
+  <p>아래 "새 프로젝트"에서 첫 프로젝트를 만들면 여기 카드로 나타납니다.</p>
+</div>
+{% endif %}
+
+<section class="composer" id="new-project">
+  <h2 class="composer-title">{{ icon('plus', size=13) }} 새 프로젝트</h2>
+  <form action="/projects" method="post">
+    <input name="title" placeholder="[TEST] 프로젝트 이름" required>
+    <input name="descr" placeholder="설명 (선택)">
+    <button>{{ icon('check', size=13) }} 만들기 — 기본 업무항목(상태·마감일·우선순위·진척도) 자동 세팅</button>
+  </form>
+</section>
+{% endblock %}

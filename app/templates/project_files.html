@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ project['title'] }} — 파일{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/pages.css">{% endblock %}
+{% block content %}
+{% include "_tabs.html" %}
+<div class="gd-empty-wrap">
+  <span class="gd-empty-illust">{{ icon('file', size=64) }}</span>
+  <p><b>파일(드라이브) 탭은 이번에 안 만들었습니다.</b><br>
+    이 실험은 P0 범위에서 파일 업로드·폴더 기능을 빼기로 정했습니다(계획.md 6번 확정 범위).</p>
+</div>
+{% endblock %}

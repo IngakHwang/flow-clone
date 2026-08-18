@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}워크스페이스 멤버 — flow-clone{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/pages.css">{% endblock %}
+{% block content %}
+<h1><span class="page-head-icon">{{ icon('org') }}</span> 워크스페이스 멤버</h1>
+<p class="hint">FLOW-CLONE 워크스페이스에 참여 중인 전체 사용자입니다. 새 사람은 프로젝트 안 "초대하기" 링크로만 들어옵니다.</p>
+
+{% if not members %}
+<p class="empty">아직 사용자가 없습니다.</p>
+{% else %}
+<div class="gd-table-wrap">
+  <table class="gd-table">
+    <thead>
+      <tr><th>이름</th><th>참여 프로젝트</th></tr>
+    </thead>
+    <tbody>
+      {% for m in members %}
+      <tr>
+        <td class="member-name-cell">
+          <span class="avatar" style="background:{{ m['profile_color'] }}">{{ m['name']|first }}</span>
+          {{ m['name'] }}
+        </td>
+        <td>{{ m['n_projects'] }}개</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,396 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ project['title'] }} — 업무{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/board.css">{% endblock %}
+{% block content %}
+{% include "_tabs.html" %}
+
+{#
+  이름을 색으로 잇는 지도 — board() 라우트는 담당자를 GROUP_CONCAT된 이름 문자열로만 주기 때문에(main.py 소유,
+  여기서 못 고침), 실제 프로필 색은 같은 컨텍스트의 members(프로젝트 참여자 전체) 목록에서 이름으로 찾는다.
+  이러면 "같은 사람은 어디서나 같은 색"이 진짜 USER.profile_color 값으로 성립한다(이름 길이로 대충 고르지 않음).
+#}
+{% set avatar_color_map = {} %}
+{% for m in members %}{% set _ = avatar_color_map.update({m['name']: m['profile_color']}) %}{% endfor %}
+
+{% if not status_def %}
+<p class="empty">{{ icon('settings', size=28) }}<br><br>이 프로젝트에는 상태(status)형 업무항목이 없습니다 — 새 프로젝트를 만들면 기본으로 생깁니다.</p>
+{% else %}
+{% set all_groups = columns + [{'name': '', 'label': '미지정', 'color': '#d8dee9', 'tasks': unset}] %}
+
+<div class="board-head-row">
+  <div class="view-toggle" role="tablist">
+    <button type="button" class="view-btn on" data-view="table">표</button>
+    <button type="button" class="view-btn" data-view="board">보드</button>
+  </div>
+  <span class="board-total" id="board-total-count">총 {{ total_tasks }}</span>
+</div>
+
+<div class="toolbar">
+  <div class="toolbar-left">
+    <button type="button" class="tool-chip" onclick="notReady('필터')">전체 업무{{ icon('caret', size=11) }}</button>
+    <button type="button" class="tool-chip" onclick="notReady('Repattern AI')">{{ icon('star', size=13) }}Repattern</button>
+    <button type="button" class="tool-chip" onclick="notReady('필터')">{{ icon('filter', size=14) }}필터</button>
+    <button type="button" class="tool-chip on" onclick="notReady('그룹화')">
+      <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.2"/><rect x="13" y="4" width="7" height="7" rx="1.2"/><rect x="4" y="13" width="7" height="7" rx="1.2"/><rect x="13" y="13" width="7" height="7" rx="1.2"/></svg>그룹화<span class="chip-x">×</span>
+    </button>
+    <button type="button" class="tool-chip" onclick="notReady('숨김')">
+      <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg>숨김
+    </button>
+  </div>
+  <div class="toolbar-right">
+    <label class="collapse-all"><input type="checkbox" id="collapse-all-chk" onchange="toggleAllGroups(this.checked)">모두 접기</label>
+    <button type="button" class="icon-btn icon-btn-sm" id="search-toggle" title="검색" onclick="toggleSearch()">{{ icon('search', size=16) }}</button>
+    <span class="search-wrap"><input type="text" id="table-search" class="search-input" placeholder="업무명 검색" oninput="filterTasks(this.value)"></span>
+    <button type="button" class="add-task-btn" onclick="focusQuickAdd()">{{ icon('plus', size=13) }}업무 추가</button>
+    <button type="button" class="icon-btn icon-btn-sm" title="설정" onclick="notReady('설정')">{{ icon('settings', size=16) }}</button>
+  </div>
+</div>
+
+<div id="view-table" class="view-pane">
+  <div class="table-wrap">
+    <table class="task-table" id="task-table">
+      <thead>
+        <tr id="table-head-row">
+          <th>업무명</th><th>상태</th><th>담당자</th><th>시작일</th><th>마감일</th>
+          <th>우선순위</th><th>진척도</th><th>업무번호</th><th>작성자</th><th>등록일</th><th>수정일</th>
+          <th class="col-add-th">
+            <button type="button" class="col-add-btn" title="업무항목 추가" onclick="toggleColPopover()">{{ icon('plus', size=14) }}</button>
+            <div class="col-popover" id="col-popover" hidden>
+              <input type="text" id="new-col-name" placeholder="업무항목 이름" maxlength="20">
+              <select id="new-col-type">
+                <option value="text">글자형</option>
+                <option value="date">날짜형</option>
+              </select>
+              <button type="button" class="col-popover-add" onclick="submitNewColumn({{ project['id'] }})">추가</button>
+            </div>
+          </th>
+        </tr>
+      </thead>
+      {% for grp in all_groups %}
+      <tbody class="group" data-group="{{ grp['name'] }}" data-color="{{ grp['color'] }}">
+        <tr class="group-row" data-group-header onclick="toggleGroup(this.closest('tbody'))">
+          <td colspan="99">
+            <button type="button" class="group-toggle" tabindex="-1">{{ icon('caret', size=13, cls='group-caret') }}</button>
+            <span class="dot" style="background:{{ grp['color'] }}"></span>
+            <span class="group-name">{{ grp['label'] or grp['name'] }}</span>
+            <span class="group-count">({{ grp['tasks'] | length }})</span>
+          </td>
+        </tr>
+        {% for t in grp['tasks'] %}
+        <tr class="task-row" data-post="{{ t['id'] }}">
+          <td class="task-name-cell"><a href="/posts/{{ t['id'] }}">{{ t['title'] }}</a></td>
+          <td>
+            <span class="status-chip" style="background:{{ grp['color'] }}">
+              <span class="dot dot-on-chip"></span>
+              <span class="status-label">{{ t['status'] or '미지정' }}</span>
+              <select class="status-select" data-prev="{{ t['status'] or '' }}" onchange="setStatus({{ t['id'] }}, this.value, this)">
+                <option value="" {% if not t['status'] %}selected{% endif %}>미지정</option>
+                {% for c2 in columns %}
+                <option value="{{ c2['name'] }}" {% if t['status'] == c2['name'] %}selected{% endif %}>{{ c2['name'] }}</option>
+                {% endfor %}
+              </select>
+            </span>
+          </td>
+          <td class="assignee-cell-t">
+            {% if t['assignees'] %}
+              {% for nm in t['assignees'].split(', ') %}<span class="avatar avatar-xs" style="background:{{ avatar_color_map.get(nm, '#8f9bb3') }}" title="{{ nm }}">{{ nm | first }}</span>{% endfor %}
+            {% else %}<span class="assignee-empty">—</span>{% endif %}
+          </td>
+          <td>{{ t['start_date'] or '—' }}</td>
+          <td>{{ t['due'] or '—' }}</td>
+          <td>
+            {% if t['priority'] %}<span class="chip mini-chip" style="background:{{ pri_colors.get(t['priority'], '#8f9bb3') }}">{{ t['priority'] }}</span>
+            {% else %}<span class="assignee-empty">—</span>{% endif %}
+          </td>
+          <td class="progress-cell">
+            <span class="mini-bar"><span style="width:{{ t['progress'] or 0 }}%"></span></span>
+            <span class="progress-pct">{{ t['progress'] or 0 }}%</span>
+          </td>
+          <td class="seq">#{{ t['seq_no'] }}</td>
+          <td class="author-cell"><span class="avatar avatar-xs" style="background:{{ t['author_color'] }}" title="{{ t['author'] }}">{{ t['author'] | first }}</span><span class="author-name">{{ t['author'] }}</span></td>
+          <td class="date-cell">{{ t['created_at'] }}</td>
+          <td class="date-cell">{{ t['updated_at'] }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="add-row">
+          <td colspan="99">
+            <form class="table-add" onsubmit="return submitQuickAdd(event, {{ project['id'] }}, '{{ grp['name'] }}')">
+              {{ icon('plus', size=13) }}
+              <input name="title" class="quick-add-input" placeholder="+ 새 업무 추가" required>
+            </form>
+          </td>
+        </tr>
+      </tbody>
+      {% endfor %}
+    </table>
+  </div>
+  <p class="hint" style="margin-top:8px;">표에서 상태를 바로 바꾸거나, 보드로 전환해 카드를 끌어 옮겨도 실제 저장됩니다(새로고침 없이). 표 끝 "+"로 업무항목(열)을 추가할 수 있습니다.</p>
+</div>
+
+<div id="view-board" class="view-pane" hidden>
+<div class="board">
+  {% for col in columns %}
+  <section class="col">
+    <h3>
+      <span class="col-title"><span class="dot" style="background:{{ col['color'] }}"></span>{{ col['name'] }}</span>
+      <em>{{ col['tasks'] | length }}</em>
+    </h3>
+    <div class="col-cards" data-status="{{ col['name'] }}">
+      {% for t in col['tasks'] %}{% include "_board_card.html" %}{% endfor %}
+    </div>
+    <form class="quick-add" onsubmit="return submitQuickAdd(event, {{ project['id'] }}, '{{ col['name'] }}')">
+      <input name="title" placeholder="+ 업무 추가 (Enter)" required>
+    </form>
+  </section>
+  {% endfor %}
+  <section class="col unset">
+    <h3>
+      <span class="col-title"><span class="dot" style="background:#d8dee9"></span>미지정</span>
+      <em>{{ unset | length }}</em>
+    </h3>
+    <div class="col-cards" data-status="">
+      {% for t in unset %}{% include "_board_card.html" %}{% endfor %}
+    </div>
+  </section>
+</div>
+
+<script src="/static/sortable.min.js"></script>
+<script>
+document.querySelectorAll('.col-cards').forEach(function (el) {
+  new Sortable(el, {
+    group: 'board', animation: 150,
+    onEnd: async function (evt) {
+      const item = evt.item;
+      const fromList = evt.from;
+      const fromIndex = evt.oldIndex;
+      const toList = evt.to;
+      try {
+        await flowFetch('/api/posts/' + item.dataset.post + '/columns/{{ status_def["id"] }}',
+                         { value: toList.dataset.status });
+      } catch (e) {
+        // 실패 — 카드를 원래 자리로 되돌린다(새로고침 없이). flowFetch가 이미 toast로 알린 뒤라 여기선 복구만.
+        const ref = fromList.children[fromIndex] || null;
+        fromList.insertBefore(item, ref);
+      }
+      document.querySelectorAll('.col h3 em').forEach(function (em) {
+        em.textContent = em.closest('.col').querySelector('.col-cards').children.length;
+      });
+    }
+  });
+});
+</script>
+</div>
+
+<script>
+/* ---------- 표 뷰 전용 상태 — 서버가 안 주는 값(새로 추가한 업무항목 목록)은 세션 동안 여기서만 기억한다.
+   (main.py는 P0 단독 소유라 board() 쿼리가 임의 커스텀 컬럼까지 되돌려 주지 않음 — 그래서 새로고침하면
+   컬럼 정의·값 자체는 DB에 남아 있어도 이 표에는 다시 안 보인다. 안내 문구로 그 한계를 밝혀 둔다.) */
+const PID = {{ project['id'] }};
+const ME_NAME = "{{ me['name'] | replace('"', '\\"') }}";
+const ME_COLOR = "{{ me['profile_color'] }}";
+const STATUS_NAMES = [{% for c in columns %}"{{ c['name'] | replace('"', '\\"') }}"{{ ', ' if not loop.last }}{% endfor %}];
+let customColumns = [];
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+/* ---------- 뷰 전환(표/보드) ---------- */
+document.querySelectorAll('.view-btn').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('.view-btn').forEach(function (b) { b.classList.remove('on'); });
+    btn.classList.add('on');
+    document.getElementById('view-table').hidden = btn.dataset.view !== 'table';
+    document.getElementById('view-board').hidden = btn.dataset.view !== 'board';
+  });
+});
+
+/* ---------- 상태별 그룹 접기/펼치기 ---------- */
+function toggleGroup(tbody) {
+  tbody.classList.toggle('collapsed');
+  const chk = document.getElementById('collapse-all-chk');
+  const groups = document.querySelectorAll('tbody.group');
+  chk.checked = Array.from(groups).every(function (g) { return g.classList.contains('collapsed'); });
+}
+function toggleAllGroups(collapse) {
+  document.querySelectorAll('tbody.group').forEach(function (tb) { tb.classList.toggle('collapsed', collapse); });
+}
+
+/* ---------- 검색(제목 즉시 필터) ---------- */
+function toggleSearch() {
+  const input = document.getElementById('table-search');
+  input.classList.toggle('open');
+  if (input.classList.contains('open')) input.focus();
+  else { input.value = ''; filterTasks(''); }
+}
+function filterTasks(q) {
+  q = q.trim().toLowerCase();
+  document.querySelectorAll('#task-table tr.task-row').forEach(function (tr) {
+    const title = tr.querySelector('.task-name-cell').textContent.toLowerCase();
+    tr.style.display = (!q || title.indexOf(q) !== -1) ? '' : 'none';
+  });
+}
+
+/* ---------- 툴바 "업무 추가" — 실제 추가 입력칸(맨 위 그룹의 + 새 업무 추가)에 포커스 ---------- */
+function focusQuickAdd() {
+  const first = document.querySelector('#task-table .quick-add-input');
+  if (first) { first.scrollIntoView({ block: 'center' }); first.focus(); }
+}
+
+/* ---------- 상태 칸 인라인 변경 ---------- */
+async function setStatus(postId, value, selectEl) {
+  const prev = selectEl.dataset.prev;
+  try {
+    await flowFetch('/api/posts/' + postId + '/status', { value: value });
+    selectEl.dataset.prev = value;
+    moveRowToGroup(postId, value);
+  } catch (e) {
+    selectEl.value = prev;
+  }
+}
+function moveRowToGroup(postId, newStatus) {
+  const tr = document.querySelector('#task-table tr.task-row[data-post="' + postId + '"]');
+  if (!tr) return;
+  const oldTbody = tr.closest('tbody.group');
+  let newTbody = document.querySelector('tbody.group[data-group="' + CSS.escape(newStatus || '') + '"]');
+  if (!newTbody) newTbody = document.querySelector('tbody.group[data-group=""]');
+  const color = newTbody.dataset.color || '#8f9bb3';
+  const chip = tr.querySelector('.status-chip');
+  if (chip) {
+    chip.style.background = color;
+    const label = chip.querySelector('.status-label');
+    if (label) label.textContent = newStatus || '미지정';
+  }
+  if (newTbody !== oldTbody) {
+    newTbody.insertBefore(tr, newTbody.querySelector('.add-row'));
+    updateGroupCount(oldTbody);
+    updateGroupCount(newTbody);
+  }
+}
+function updateGroupCount(tbody) {
+  const n = tbody.querySelectorAll('tr.task-row').length;
+  const label = tbody.querySelector('.group-count');
+  if (label) label.textContent = '(' + n + ')';
+  const totalEl = document.getElementById('board-total-count');
+  if (totalEl) totalEl.textContent = '총 ' + document.querySelectorAll('#task-table tr.task-row').length;
+}
+
+/* ---------- 새 업무 인라인 추가(표 + 보드 공용) ----------
+   표/보드 두 뷰의 DOM이 항상 같이 떠 있고(하나는 hidden일 뿐) 토글은 CSS만 바꾸므로,
+   추가 하나로 표 행 + 보드 카드를 동시에 갱신해 두면 뷰를 바꿔도 바로 맞아떨어진다. */
+async function submitQuickAdd(evt, pid, statusName) {
+  evt.preventDefault();
+  const input = evt.target.querySelector('input[name="title"]');
+  const title = input.value.trim();
+  if (!title) return false;
+  let created;
+  try {
+    created = await flowFetch('/api/projects/' + pid + '/posts', { type: 'task', title: title, status: statusName });
+  } catch (e) {
+    return false;
+  }
+  input.value = '';
+  insertTaskRow(created);
+  insertBoardCard(created);
+  return false;
+}
+
+function insertTaskRow(t) {
+  const groupKey = t.status || '';
+  let tbody = document.querySelector('tbody.group[data-group="' + CSS.escape(groupKey) + '"]');
+  if (!tbody) tbody = document.querySelector('tbody.group[data-group=""]');
+  const color = tbody.dataset.color || '#8f9bb3';
+  const optionsHtml = STATUS_NAMES.map(function (name) {
+    return '<option value="' + escapeHtml(name) + '"' + (name === t.status ? ' selected' : '') + '>' + escapeHtml(name) + '</option>';
+  }).join('');
+  const tr = document.createElement('tr');
+  tr.className = 'task-row';
+  tr.dataset.post = t.id;
+  tr.innerHTML =
+    '<td class="task-name-cell"><a href="/posts/' + t.id + '">' + escapeHtml(t.title) + '</a></td>' +
+    '<td><span class="status-chip" style="background:' + color + '"><span class="dot dot-on-chip"></span>' +
+      '<span class="status-label">' + escapeHtml(t.status || '미지정') + '</span>' +
+      '<select class="status-select" data-prev="' + escapeHtml(t.status || '') + '" onchange="setStatus(' + t.id + ', this.value, this)">' +
+      '<option value=""' + (t.status ? '' : ' selected') + '>미지정</option>' + optionsHtml +
+      '</select></span></td>' +
+    '<td class="assignee-cell-t"><span class="assignee-empty">—</span></td>' +
+    '<td>' + (t.start_date || '—') + '</td>' +
+    '<td>' + (t.due_date || '—') + '</td>' +
+    '<td><span class="assignee-empty">—</span></td>' +
+    '<td class="progress-cell"><span class="mini-bar"><span style="width:0%"></span></span><span class="progress-pct">0%</span></td>' +
+    '<td class="seq">#' + t.seq_no + '</td>' +
+    '<td class="author-cell"><span class="avatar avatar-xs" style="background:' + ME_COLOR + '" title="' + escapeHtml(ME_NAME) + '">' +
+      escapeHtml(ME_NAME.charAt(0)) + '</span><span class="author-name">' + escapeHtml(ME_NAME) + '</span></td>' +
+    '<td class="date-cell">' + (t.created_at || '') + '</td>' +
+    '<td class="date-cell">' + (t.updated_at || '') + '</td>';
+  customColumns.forEach(function (c) { tr.appendChild(makeCustomCell(c, t.id, '')); });
+  tbody.insertBefore(tr, tbody.querySelector('.add-row'));
+  updateGroupCount(tbody);
+}
+
+function insertBoardCard(t) {
+  const list = document.querySelector('.col-cards[data-status="' + CSS.escape(t.status || '') + '"]');
+  if (!list) return;
+  const a = document.createElement('a');
+  a.className = 'card task';
+  a.dataset.post = t.id;
+  a.href = '/posts/' + t.id;
+  a.innerHTML = '<div class="task-top"><span class="seq">#' + t.seq_no + '</span><span class="task-title">' + escapeHtml(t.title) + '</span></div>';
+  list.appendChild(a);
+  const col = list.closest('.col');
+  const em = col ? col.querySelector('h3 em') : null;
+  if (em) em.textContent = list.children.length;
+}
+
+/* ---------- 표 끝 "+" — 업무항목(열) 추가 ---------- */
+function toggleColPopover() {
+  const pop = document.getElementById('col-popover');
+  pop.hidden = !pop.hidden;
+  if (!pop.hidden) document.getElementById('new-col-name').focus();
+}
+async function submitNewColumn(pid) {
+  const nameEl = document.getElementById('new-col-name');
+  const typeEl = document.getElementById('new-col-type');
+  const name = nameEl.value.trim();
+  if (!name) return;
+  let created;
+  try {
+    created = await flowFetch('/api/projects/' + pid + '/columns', { name: name, type: typeEl.value });
+  } catch (e) {
+    return;
+  }
+  customColumns.push(created);
+  const th = document.createElement('th');
+  th.textContent = created.name;
+  document.getElementById('table-head-row').insertBefore(th, document.querySelector('.col-add-th'));
+  document.querySelectorAll('#task-table tr.task-row').forEach(function (tr) {
+    tr.appendChild(makeCustomCell(created, tr.dataset.post, ''));
+  });
+  nameEl.value = '';
+  document.getElementById('col-popover').hidden = true;
+  toast('업무항목 "' + created.name + '"을(를) 추가했습니다');
+}
+function makeCustomCell(col, postId, value) {
+  const td = document.createElement('td');
+  const input = document.createElement('input');
+  input.type = col.type === 'date' ? 'date' : 'text';
+  input.className = 'custom-col-input';
+  input.value = value || '';
+  input.addEventListener('change', function () {
+    flowFetch('/api/posts/' + postId + '/columns/' + col.id, { value: input.value }).catch(function () {});
+  });
+  td.appendChild(input);
+  return td;
+}
+document.addEventListener('click', function (e) {
+  const pop = document.getElementById('col-popover');
+  if (pop && !pop.hidden && !pop.contains(e.target) && e.target.closest('.col-add-btn') === null) {
+    pop.hidden = true;
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

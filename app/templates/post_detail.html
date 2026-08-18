@@ -1,0 +1,452 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ post['title'] }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/feed.css">{% endblock %}
+{% block content %}
+<p><a class="back-link" href="/projects/{{ project['id'] }}">{{ icon('caret', size=13, cls='back-caret') }} {{ project['title'] }}</a></p>
+
+{% if parent %}
+<p><a href="/posts/{{ parent['id'] }}" class="parent-link">{{ icon('caret', size=12, cls='parent-caret') }} 상위 업무 · {{ parent['title'] }}</a></p>
+{% endif %}
+
+<article class="card detail" style="--accent:{{ TYPE_COLORS[post['type']] }}">
+  <div class="row">
+    <span class="badge" style="background:{{ TYPE_COLORS[post['type']] }}">{{ POST_TYPES[post['type']] }}</span>
+    {% if post['seq_no'] %}<span class="seq">#{{ post['seq_no'] }}</span>{% endif %}
+    <h1>{{ post['title'] }}</h1>
+  </div>
+  <span class="meta author-line">
+    <span class="avatar avatar-sm" style="background:{{ post['author_color'] }}">{{ post['author'][0] }}</span>
+    <b style="color:{{ post['author_color'] }}">{{ post['author'] }}</b> · <span class="post-time">{{ post['created_at'] }}</span>
+  </span>
+  {% if post['body'] %}<p class="body">{{ post['body'] }}</p>{% endif %}
+
+  {% if post['type'] == 'task' %}
+  {% set status_defs = defs | selectattr('type', 'equalto', 'status') | list %}
+  {% set status_d = status_defs[0] if status_defs else None %}
+  {# ---------- 상태·담당자 인라인 한 줄(표 아님) — flowcap_12 카드 펼친 모습 대응 ---------- #}
+  <div class="detail-inline-row">
+    {% if status_d %}
+    {% set cur_opt = (status_d['options'] | selectattr('name', 'equalto', status_d['value']) | list) if status_d['value'] else [] %}
+    <span class="inline-field">
+      <span class="field-label">상태</span>
+      <span class="status-select-wrap">
+        <span class="dot" data-status-dot style="background:{{ cur_opt[0]['color'] if cur_opt else '#8f9bb3' }}"></span>
+        <select class="status-inline" onchange="setColStatus({{ status_d['id'] }}, this)">
+          <option value="" {% if not status_d['value'] %}selected{% endif %}>— 미지정 —</option>
+          {% for o in status_d['options'] %}
+          <option value="{{ o['name'] }}" data-color="{{ o['color'] }}" {% if status_d['value'] == o['name'] %}selected{% endif %}>{{ o['name'] }}</option>
+          {% endfor %}
+        </select>
+        {{ icon('caret', size=12, cls='status-caret') }}
+      </span>
+    </span>
+    {% endif %}
+    <span class="inline-field assignee-inline-field">
+      <span class="field-label">담당자</span>
+      <span class="assignee-chip-list" data-assignee-list>
+        {% for a in assignees %}
+        <span class="chip avatar-chip" data-assignee-id="{{ a['id'] }}" style="background:{{ a['profile_color'] }}">
+          <span class="avatar avatar-xs" style="background:rgba(255,255,255,.3)">{{ a['name'][0] }}</span>{{ a['name'] }}
+          <button type="button" title="담당 해제" onclick="removeAssigneeInline({{ a['id'] }}, this)">&times;</button>
+        </span>
+        {% endfor %}
+        <span class="assignee-add-form">
+          <select onchange="addAssigneeInline(this)">
+            <option value="">+ 담당 지정</option>
+            {% for u in users %}<option value="{{ u['id'] }}" data-color="{{ u['profile_color'] }}">{{ u['name'] }}</option>{% endfor %}
+          </select>
+        </span>
+      </span>
+    </span>
+  </div>
+  {% endif %}
+
+  {% if post['type'] == 'schedule' and schedule %}
+  <div class="detail-schedule schedule-info">
+    <div class="schedule-info-row">{{ icon('schedule', size=15) }}
+      <span>{{ schedule['start_at'] }} ~ {{ schedule['end_at'] }}</span>
+      {% if schedule['all_day'] %}<span class="badge-soft">하루 종일</span>{% endif %}
+    </div>
+    {% if schedule['location'] %}
+    <div class="schedule-info-row">{{ icon('file', size=15) }}<span>{{ schedule['location'] }}</span></div>
+    {% endif %}
+    <div class="schedule-info-row">{{ icon('remind', size=15) }}<span>{{ schedule['remind_min'] }}분 전 미리 알림</span></div>
+    <div class="schedule-info-row schedule-attendees">
+      <span class="field-label">참석자</span>
+      <span class="assignee-chip-list" data-assignee-list>
+        {% for a in assignees %}
+        <span class="chip avatar-chip" style="background:{{ a['profile_color'] }}">
+          <span class="avatar avatar-xs" style="background:rgba(255,255,255,.3)">{{ a['name'][0] }}</span>{{ a['name'] }}
+        </span>
+        {% endfor %}
+      </span>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if post['type'] == 'vote' and vote %}
+  <div class="detail-vote vote-info">
+    <ul class="vote-item-list">
+      {% for it in vote['items'] %}<li data-vote-item>{{ it['label'] }}</li>{% endfor %}
+    </ul>
+    <div class="vote-meta-row">
+      {% if vote['close_at'] %}<span class="vote-close">마감 {{ vote['close_at'] }}</span>{% endif %}
+      <span class="vote-badges">
+        {% if vote['multi_select'] %}<span class="badge-soft">복수선택</span>{% endif %}
+        {% if vote['anonymous'] %}<span class="badge-soft">익명</span>{% endif %}
+      </span>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="action-bar">
+    <button type="button" class="action-btn {{ 'on' if liked_by_me }}" onclick="toggleLikeInline(this)">
+      {{ icon('like', size=16) }}<span data-like-count>{{ like_count }}</span>
+    </button>
+    <button type="button" class="action-btn" onclick="notReady('북마크')">{{ icon('bookmark', size=16) }}</button>
+    <button type="button" class="action-btn" onclick="notReady('다시 알림')">{{ icon('remind', size=16) }}</button>
+    <span class="action-spacer"></span>
+    <span class="read-count">읽음 {{ read_count }}</span>
+  </div>
+</article>
+
+{% if post['type'] in ('post', 'todo') %}
+<p class="hint">이 유형(<b>{{ POST_TYPES[post['type']] }}</b>)에는 업무 속성이 없습니다 —
+   상태·마감일 같은 속성은 <b>업무</b> 게시물에만 붙습니다.</p>
+{% endif %}
+
+{% if post['type'] == 'task' %}
+<section class="card attrs">
+  <h2>추가 항목</h2>
+  <table>
+    {% for d in defs %}
+    {% if d['type'] != 'status' %}
+    <tr data-attr-row data-attr-name="{{ d['name'] }}" data-attr-value="{{ d['value'] or '' }}">
+      <th>{{ d['name'] }} <small class="hint">{{ d['type'] }}</small></th>
+      <td>
+        {% if d['type'] == 'priority' %}
+        {% set cur_p = (d['options'] | selectattr('name', 'equalto', d['value']) | list) if d['value'] else [] %}
+        <span class="status-select-wrap">
+          <span class="dot" style="background:{{ cur_p[0]['color'] if cur_p else '#8f9bb3' }}"></span>
+          <select class="status-inline" onchange="setColOption({{ d['id'] }}, this)">
+            <option value="" {% if not d['value'] %}selected{% endif %}>— 미지정 —</option>
+            {% for o in d['options'] %}
+            <option value="{{ o['name'] }}" data-color="{{ o['color'] }}" {% if d['value'] == o['name'] %}selected{% endif %}>{{ o['name'] }}</option>
+            {% endfor %}
+          </select>
+          {{ icon('caret', size=12, cls='status-caret') }}
+        </span>
+        {% elif d['type'] == 'date' %}
+        <input type="date" value="{{ d['value'] or '' }}" onchange="setCol({{ d['id'] }}, this.value)">
+        {% if not d['value'] %}<button type="button" class="mini" onclick="setColToday({{ d['id'] }}, this)">오늘로 설정</button>{% endif %}
+        {% elif d['type'] == 'progress' %}
+        <input type="number" min="0" max="100" value="{{ d['value'] or '' }}" placeholder="%"
+               onchange="setCol({{ d['id'] }}, this.value)">
+        {% else %}
+        <input value="{{ d['value'] or '' }}" onchange="setCol({{ d['id'] }}, this.value)">
+        {% endif %}
+      </td>
+    </tr>
+    {% endif %}
+    {% endfor %}
+  </table>
+</section>
+
+<section class="card subtasks">
+  <h2>하위업무</h2>
+  {% if not subtasks %}
+  <p class="empty" id="subtask-empty">아직 하위업무가 없습니다.</p>
+  {% endif %}
+  <ul class="subtask-list" data-subtask-list>
+    {% for s in subtasks %}
+    <li data-subtask-item><a href="/posts/{{ s['id'] }}">#{{ s['seq_no'] }} {{ s['title'] }}</a></li>
+    {% endfor %}
+  </ul>
+  <form class="quick-add subtask-add" onsubmit="return addSubtaskInline(event)">
+    <input name="title" placeholder="+ 하위업무 추가 (Enter)" maxlength="120" required>
+  </form>
+</section>
+{% endif %}
+
+{% set total_remarks = roots|length + (children.values() | map('length') | sum) %}
+<section class="remarks">
+  <div class="remarks-head-row">
+    <h2>댓글 <small class="hint">— POST가 아닌 별도 REMARK 테이블</small></h2>
+    <span class="remarks-tab on">전체 <b id="remark-total">{{ total_remarks }}</b></span>
+    <span class="remarks-tab">댓글 <b id="remark-count">{{ total_remarks }}</b></span>
+  </div>
+  {% if not roots %}
+  <p class="empty" id="remarks-empty">아직 댓글이 없습니다 — 아래에서 첫 댓글을 남겨 보세요.</p>
+  {% endif %}
+  <div id="remarks-list">
+    {% for item in timeline %}
+    {% if item['kind'] == 'remark' %}
+    {% set r = item['row'] %}
+    <div class="card remark" data-remark-id="{{ r['id'] }}" style="--accent:{{ r['author_color'] }}">
+      <span class="meta author-line">
+        <span class="avatar avatar-sm" style="background:{{ r['author_color'] }}">{{ r['author'][0] }}</span>
+        <b style="color:{{ r['author_color'] }}">{{ r['author'] }}</b> <span class="post-time">{{ r['created_at'] }}</span>
+      </span>
+      <p>{{ r['body'] }}</p>
+      <div class="remark-children" data-remark-children>
+        {% for c in children.get(r['id'], []) %}
+        <div class="remark reply" style="--accent:{{ c['author_color'] }}">
+          <span class="meta author-line">
+            <span class="avatar avatar-xs" style="background:{{ c['author_color'] }}">{{ c['author'][0] }}</span>
+            <b style="color:{{ c['author_color'] }}">{{ c['author'] }}</b> <span class="post-time">{{ c['created_at'] }}</span>
+          </span>
+          <p>{{ c['body'] }}</p>
+        </div>
+        {% endfor %}
+      </div>
+      <form class="reply-form" onsubmit="return addReplyInline(event, {{ r['id'] }})">
+        <input name="body" placeholder="답글 달기" maxlength="500" required><button type="submit" class="mini">답글</button>
+      </form>
+    </div>
+    {% else %}
+    {% set a = item['row'] %}
+    {# ---------- 활동 기록(POST_ACTIVITY) — 댓글과 다른 테이블, 댓글 수엔 안 섞이는 회색 줄 ---------- #}
+    <div class="activity-row" data-activity-id="{{ a['id'] }}">
+      <span class="activity-dot" aria-hidden="true"></span>
+      <span class="activity-text"><b style="color:{{ a['actor_color'] }}">{{ a['actor'] }}</b>님이 {{ a['body'] }}
+        <span class="post-time">· {{ a['created_at'] }}</span></span>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  <form class="composer" onsubmit="return addRemarkInline(event)">
+    <span class="avatar avatar-sm" style="background:{{ me['profile_color'] }}">{{ me['name'][0] }}</span>
+    <input name="body" placeholder="{{ me['name'] }}(으)로 댓글 쓰기" maxlength="500" required>
+    <button type="submit" class="mini">댓글</button>
+  </form>
+</section>
+
+<script>
+/* ================================================================
+   게시물 상세 화면 전용 상호작용 — 전부 flowFetch(또는 폼 인코딩 fetch) + DOM 갱신(무새로고침).
+   담당자 추가/해제는 main.py에 JSON API가 없어(P0 단독 소유 파일이라 이 라운드엔 추가 불가) 기존
+   폼 라우트(303 리다이렉트)를 fetch로 호출 — fetch는 리다이렉트를 따라가도 페이지 이동은 하지 않으므로
+   무새로고침 조건을 그대로 만족한다. 화면 갱신은 응답값이 아니라 이미 알고 있는 값(이름·색)으로 직접 한다.
+   ================================================================ */
+const POST_ID = {{ post['id'] }};
+const PROJECT_ID = {{ project['id'] }};
+
+/* ---------- 상태 변경 — 새로고침 없이 ---------- */
+async function setColStatus(defId, selectEl) {
+  const value = selectEl.value;
+  try {
+    await flowFetch('/api/posts/' + POST_ID + '/columns/' + defId, { value: value });
+  } catch (e) { return; }
+  const opt = selectEl.options[selectEl.selectedIndex];
+  const color = (opt && opt.dataset.color) || '#8f9bb3';
+  const dot = selectEl.closest('.status-select-wrap').querySelector('[data-status-dot]');
+  if (dot) dot.style.background = color;
+}
+
+/* ---------- 우선순위 등 선택형 EAV 값 변경 — 도트 색까지 갱신 ---------- */
+async function setColOption(defId, selectEl) {
+  const value = selectEl.value;
+  try {
+    await flowFetch('/api/posts/' + POST_ID + '/columns/' + defId, { value: value });
+  } catch (e) { return; }
+  const opt = selectEl.options[selectEl.selectedIndex];
+  const color = (opt && opt.dataset.color) || '#8f9bb3';
+  const dot = selectEl.closest('.status-select-wrap').querySelector('.dot');
+  if (dot) dot.style.background = color;
+}
+
+/* ---------- 날짜·진척도·글자형 EAV 값 변경 ---------- */
+async function setCol(defId, value) {
+  try {
+    await flowFetch('/api/posts/' + POST_ID + '/columns/' + defId, { value: value });
+  } catch (e) { /* flowFetch가 이미 toast로 알림 */ }
+}
+
+async function setColToday(defId, btn) {
+  const t = new Date();  // toISOString()은 UTC라 KST 오전에 하루 밀림 — 로컬 날짜로 조립
+  const s = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0')
+          + '-' + String(t.getDate()).padStart(2, '0');
+  try {
+    await flowFetch('/api/posts/' + POST_ID + '/columns/' + defId, { value: s });
+  } catch (e) { return; }
+  const input = btn.previousElementSibling;
+  if (input) input.value = s;
+  btn.remove();
+  toast('오늘 날짜로 설정했습니다.');
+}
+
+/* ---------- 담당자 추가/해제 ---------- */
+async function postForm(url, data) {
+  const body = Object.keys(data).map(function (k) {
+    return encodeURIComponent(k) + '=' + encodeURIComponent(data[k]);
+  }).join('&');
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body,
+  });
+  if (!res.ok) {
+    toast('요청이 실패했습니다 (' + res.status + ')');
+    throw new Error('요청 실패');
+  }
+  return res;
+}
+
+async function addAssigneeInline(selectEl) {
+  const uid = selectEl.value;
+  if (!uid) return;
+  const opt = selectEl.options[selectEl.selectedIndex];
+  const name = opt.textContent;
+  const color = opt.dataset.color || '#8f9bb3';
+  try {
+    await postForm('/posts/' + POST_ID + '/assignees', { user_id: uid });
+  } catch (e) { return; }
+  addAssigneeChip(uid, name, color);
+  selectEl.value = '';
+  toast(name + '님을 담당자로 지정했습니다.');
+}
+
+function addAssigneeChip(uid, name, color) {
+  const list = document.querySelector('[data-assignee-list]');
+  if (!list || list.querySelector('[data-assignee-id="' + uid + '"]')) return;
+  const chip = document.createElement('span');
+  chip.className = 'chip avatar-chip';
+  chip.dataset.assigneeId = uid;
+  chip.style.background = color;
+  chip.innerHTML = '<span class="avatar avatar-xs" style="background:rgba(255,255,255,.3)">' + name.slice(0, 1) + '</span>' +
+    name + '<button type="button" title="담당 해제" onclick="removeAssigneeInline(' + uid + ', this)">&times;</button>';
+  const addForm = list.querySelector('.assignee-add-form');
+  list.insertBefore(chip, addForm);
+}
+
+async function removeAssigneeInline(uid, btn) {
+  try {
+    await postForm('/posts/' + POST_ID + '/assignees/' + uid + '/delete', {});
+  } catch (e) { return; }
+  const chip = btn.closest('[data-assignee-id]');
+  if (chip) chip.remove();
+}
+
+/* ---------- 좋아요 토글 — 새로고침 없이 ---------- */
+async function toggleLikeInline(btn) {
+  let result;
+  try {
+    result = await flowFetch('/api/posts/' + POST_ID + '/like', {});
+  } catch (e) { return; }
+  btn.classList.toggle('on', result.liked);
+  btn.querySelector('[data-like-count]').textContent = result.like_count;
+}
+
+/* ---------- 하위업무 추가 — 새로고침 없이 ---------- */
+async function addSubtaskInline(evt) {
+  evt.preventDefault();
+  const form = evt.target;
+  const input = form.querySelector('input[name="title"]');
+  const title = input.value.trim();
+  if (!title) return false;
+  let result;
+  try {
+    result = await flowFetch('/api/projects/' + PROJECT_ID + '/posts', { type: 'task', title: title, parent_post_id: POST_ID });
+  } catch (e) { return false; }
+  const list = document.querySelector('[data-subtask-list]');
+  const emptyItem = document.getElementById('subtask-empty');
+  if (emptyItem) emptyItem.remove();
+  const li = document.createElement('li');
+  li.setAttribute('data-subtask-item', '');
+  const a = document.createElement('a');
+  a.href = '/posts/' + result.id;
+  a.textContent = (result.seq_no ? '#' + result.seq_no + ' ' : '') + title;
+  li.appendChild(a);
+  list.appendChild(li);
+  input.value = '';
+  toast('하위업무를 추가했습니다.');
+  return false;
+}
+
+/* ---------- 댓글/답글 — 새로고침 없이 ---------- */
+function bumpRemarkCount() {
+  ['remark-total', 'remark-count'].forEach(function (id) {
+    const el = document.getElementById(id);
+    el.textContent = String(parseInt(el.textContent, 10) + 1);
+  });
+}
+
+async function addRemarkInline(evt) {
+  evt.preventDefault();
+  const form = evt.target;
+  const input = form.querySelector('input[name="body"]');
+  const body = input.value.trim();
+  if (!body) return false;
+  let result;
+  try {
+    result = await flowFetch('/api/posts/' + POST_ID + '/remarks', { body: body });
+  } catch (e) { return false; }
+  const emptyMsg = document.getElementById('remarks-empty');
+  if (emptyMsg) emptyMsg.remove();
+  document.getElementById('remarks-list').appendChild(buildRemarkCard(result));
+  bumpRemarkCount();
+  input.value = '';
+  return false;
+}
+
+async function addReplyInline(evt, parentId) {
+  evt.preventDefault();
+  const form = evt.target;
+  const input = form.querySelector('input[name="body"]');
+  const body = input.value.trim();
+  if (!body) return false;
+  let result;
+  try {
+    result = await flowFetch('/api/posts/' + POST_ID + '/remarks', { body: body, parent_remark_id: parentId });
+  } catch (e) { return false; }
+  const parentCard = document.querySelector('[data-remark-id="' + parentId + '"]');
+  parentCard.querySelector('[data-remark-children]').appendChild(buildReplyRow(result));
+  bumpRemarkCount();
+  input.value = '';
+  return false;
+}
+
+function buildRemarkCard(r) {
+  const div = document.createElement('div');
+  div.className = 'card remark';
+  div.dataset.remarkId = r.id;
+  div.style.setProperty('--accent', r.author_color);
+  const head = document.createElement('span');
+  head.className = 'meta author-line';
+  head.innerHTML = '<span class="avatar avatar-sm" style="background:' + r.author_color + '">' + r.author.slice(0, 1) + '</span>' +
+    '<b style="color:' + r.author_color + '">' + escapeHtmlDetail(r.author) + '</b> <span class="post-time">' + (r.created_at || '방금') + '</span>';
+  const body = document.createElement('p');
+  body.textContent = r.body;
+  const childrenWrap = document.createElement('div');
+  childrenWrap.className = 'remark-children';
+  childrenWrap.setAttribute('data-remark-children', '');
+  const form = document.createElement('form');
+  form.className = 'reply-form';
+  form.setAttribute('onsubmit', 'return addReplyInline(event, ' + r.id + ')');
+  form.innerHTML = '<input name="body" placeholder="답글 달기" maxlength="500" required><button type="submit" class="mini">답글</button>';
+  div.appendChild(head); div.appendChild(body); div.appendChild(childrenWrap); div.appendChild(form);
+  return div;
+}
+
+function buildReplyRow(r) {
+  const div = document.createElement('div');
+  div.className = 'remark reply';
+  div.style.setProperty('--accent', r.author_color);
+  const head = document.createElement('span');
+  head.className = 'meta author-line';
+  head.innerHTML = '<span class="avatar avatar-xs" style="background:' + r.author_color + '">' + r.author.slice(0, 1) + '</span>' +
+    '<b style="color:' + r.author_color + '">' + escapeHtmlDetail(r.author) + '</b> <span class="post-time">' + (r.created_at || '방금') + '</span>';
+  const body = document.createElement('p');
+  body.textContent = r.body;
+  div.appendChild(head); div.appendChild(body);
+  return div;
+}
+
+function escapeHtmlDetail(s) {
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

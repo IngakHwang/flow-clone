@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, container_chip %}
+{% block title %}최근 업데이트 — flow-clone{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/pages.css">{% endblock %}
+{% block content %}
+{% set proj_palette = ['#e5484d', '#1f6feb', '#f2b705', '#2f9e44', '#f76b15', '#ec4899'] %}
+<h1><span class="page-head-icon">{{ icon('bell') }}</span> 최근 업데이트</h1>
+<p class="hint">사이드바 "모아보기 &gt; 최근 업데이트" — 모든 프로젝트의 최근 글을 수정 시각순으로 모읍니다.</p>
+
+{% if not posts %}
+<p class="empty">아직 게시물이 없습니다.</p>
+{% else %}
+<div class="gd-recent-list">
+  {% for p in posts %}
+  <a class="gd-recent-item" href="/posts/{{ p['id'] }}">
+    <span class="avatar" style="background:{{ p['author_color'] }}">{{ p['author'][0] }}</span>
+    <span class="gd-recent-main">
+      <span class="gd-recent-title">{{ p['title'] }}</span>
+      <span class="gd-recent-meta">
+        {{ container_chip(proj_palette[p['project_id'] % 6], 12, 'proj-chip-sm') }}
+        {{ p['project_title'] }} · {{ p['author'] }} · {{ p['updated_at'] }}
+      </span>
+    </span>
+    <span class="badge gd-recent-type" style="background:{{ TYPE_COLORS[p['type']] }}">{{ POST_TYPES[p['type']] }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

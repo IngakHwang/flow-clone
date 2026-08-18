@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ project['title'] }} — 캘린더{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/pages.css">{% endblock %}
+{% block content %}
+{% include "_tabs.html" %}
+
+<div class="gd-cal-toolbar">
+  <div class="gd-cal-nav">
+    <a href="?month={{ prev_month }}" class="cal-arrow cal-prev" title="이전 달" aria-label="이전 달">{{ icon('caret', size=14) }}</a>
+    <span class="gd-cal-month">{{ cur_label }}</span>
+    <a href="?month={{ next_month }}" class="cal-arrow cal-next" title="다음 달" aria-label="다음 달">{{ icon('caret', size=14) }}</a>
+    <a href="/projects/{{ project['id'] }}/calendar" class="cal-today-btn{{ ' on' if is_cur_month }}">오늘</a>
+  </div>
+  <div class="gd-cal-legend">
+    <span class="lg"><span class="dot" style="background:var(--status-progress);"></span>{{ icon('schedule', size=13) }} 일정</span>
+    <span class="lg"><span class="dot" style="background:var(--status-feedback);"></span>{{ icon('task', size=13) }} 업무 마감일</span>
+  </div>
+</div>
+
+<div class="gd-cal-grid">
+  <table class="gd-cal-table">
+    <thead>
+      <tr>
+        {% for w in ['일', '월', '화', '수', '목', '금', '토'] %}
+        <th>{{ w }}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for week in weeks %}
+      <tr>
+        {% for d in week %}
+        <td class="{{ 'gd-cal-today' if d == today_day else ('gd-cal-empty' if not d else '') }}">
+          {% if d %}
+          <span class="gd-cal-daynum">{{ d }}</span>
+          {% set items = day_items.get(d, {'schedules': [], 'tasks': []}) %}
+          {% for s in items['schedules'] %}
+          <div class="gd-cal-event">
+            <span class="dot" style="background:var(--status-progress);"></span>
+            <a href="/posts/{{ s['id'] }}">{{ s['title'] }}</a>
+          </div>
+          {% endfor %}
+          {% for t in items['tasks'] %}
+          <div class="gd-cal-event">
+            <span class="dot" style="background:var(--status-feedback);"></span>
+            <a href="/posts/{{ t['id'] }}">{{ t['title'] }}</a>
+          </div>
+          {% endfor %}
+          {% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

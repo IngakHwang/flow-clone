@@ -1,0 +1,389 @@
+{#
+  글쓰기 모달 — feed.html에서 include. 골격(id·클래스·data속성)은 app.js openComposer()/closeComposer()의
+  이름 계약을 그대로 따른다(주석 참조). 내용·저장 로직은 이 파일이 전부 채운다.
+  저장은 POST /api/projects/{{ project['id'] }}/posts 한 곳으로 5유형 전부 처리(main.py 계약).
+#}
+{% from "_icons.html" import icon %}
+<div id="composer-modal" class="composer-modal" hidden data-active-type="post" data-pid="{{ project['id'] }}">
+  <div class="composer-backdrop"></div>
+  <div class="composer-dialog" role="dialog" aria-modal="true" aria-label="게시물 작성">
+    <div class="composer-head">
+      <h2 class="composer-head-title">게시물 작성</h2>
+      <span class="composer-head-project">{{ project['title'] }}</span>
+      <button type="button" class="composer-close" aria-label="닫기" onclick="closeComposer()">
+        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+    </div>
+
+    <div class="composer-tabs" role="tablist">
+      <button type="button" class="composer-tab on" data-composer-type="post" onclick="openComposerTab('post')">{{ icon('post', size=16) }}<span>글</span></button>
+      <button type="button" class="composer-tab" data-composer-type="task" onclick="openComposerTab('task')">{{ icon('task', size=16) }}<span>업무</span></button>
+      <button type="button" class="composer-tab" data-composer-type="schedule" onclick="openComposerTab('schedule')">{{ icon('schedule', size=16) }}<span>일정</span></button>
+      <button type="button" class="composer-tab" data-composer-type="todo" onclick="openComposerTab('todo')">{{ icon('todo', size=16) }}<span>할 일</span></button>
+      <button type="button" class="composer-tab" data-composer-type="vote" onclick="openComposerTab('vote')">{{ icon('vote', size=16) }}<span>투표</span></button>
+    </div>
+
+    <div class="composer-body">
+      <input id="cp-title" class="composer-title-input" placeholder="제목을 입력하세요" maxlength="200">
+
+      {# ---------- 글 ---------- #}
+      <div data-composer-panel="post" class="composer-panel">
+        <textarea id="cp-post-body" class="composer-post-body" placeholder="여기에 내용을 작성해 주세요"></textarea>
+        <div class="composer-templates">
+          <button type="button" class="tmpl-btn" onclick="notReady('일일 업무 일지 작성')">일일 업무 일지 작성</button>
+          <button type="button" class="tmpl-btn" onclick="notReady('회의록')">회의록</button>
+          <button type="button" class="tmpl-btn" onclick="notReady('Repattern으로 시작')">Repattern으로 시작</button>
+        </div>
+      </div>
+
+      {# ---------- 업무 ---------- #}
+      <div data-composer-panel="task" class="composer-panel" hidden>
+        <div class="cp-field-row">
+          <span class="cp-label">상태</span>
+          <select id="cp-task-status">
+            {% for o in status_options %}
+            <option value="{{ o['name'] }}" {% if loop.first %}selected{% endif %}>{{ o['name'] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="cp-field-row">
+          <span class="cp-label">담당자</span>
+          <select id="cp-task-assignee">
+            <option value="">담당자 추가</option>
+            {% for m in members %}
+            <option value="{{ m['id'] }}">{{ m['name'] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="cp-field-row">
+          <span class="cp-label">시작일</span>
+          <input type="date" id="cp-task-start">
+        </div>
+        <div class="cp-field-row">
+          <span class="cp-label">마감일</span>
+          <input type="date" id="cp-task-due">
+        </div>
+        <div class="cp-field-row">
+          <span class="cp-label">우선순위</span>
+          <select id="cp-task-priority">
+            <option value="">우선순위 추가</option>
+            <option value="낮음">낮음</option>
+            <option value="보통">보통</option>
+            <option value="높음">높음</option>
+            <option value="긴급">긴급</option>
+          </select>
+        </div>
+        <div class="cp-field-row">
+          <span class="cp-label">진척도</span>
+          <div class="cp-progress-wrap">
+            <input type="range" id="cp-task-progress" min="0" max="100" step="5" value="0"
+                   oninput="document.getElementById('cp-task-progress-val').textContent = this.value + '%'">
+            <span class="cp-progress-val" id="cp-task-progress-val">0%</span>
+          </div>
+        </div>
+        <div class="cp-field-row">
+          <span class="cp-label">그룹</span>
+          <button type="button" class="cp-link-btn" onclick="notReady('그룹')">그룹 추가</button>
+        </div>
+      </div>
+
+      {# ---------- 일정 ---------- #}
+      <div data-composer-panel="schedule" class="composer-panel" hidden>
+        <div class="cp-datetime-row">
+          <input type="datetime-local" id="cp-sch-start">
+          <span class="hint">~</span>
+          <input type="datetime-local" id="cp-sch-end">
+          <span class="cp-allday-row">
+            <label class="switch"><input type="checkbox" id="cp-sch-allday"><span class="track"></span><span class="thumb"></span></label>
+            종일
+          </span>
+        </div>
+        <div class="cp-field-row">
+          <span class="cp-label">참석자</span>
+          <div class="cp-attendee-list">
+            {% for m in members %}
+            <label class="cp-attendee-item">
+              <input type="checkbox" class="cp-attendee" value="{{ m['id'] }}"
+                     {% if m['id'] == me['id'] %}checked disabled{% endif %}>
+              <span class="avatar avatar-sm" style="background:{{ m['profile_color'] }}">{{ m['name'][0] }}</span>
+              {{ m['name'] }}{% if m['id'] == me['id'] %} (나· 작성자){% endif %}
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="cp-field-row">
+          <span class="cp-label">장소</span>
+          <input type="text" id="cp-sch-location" placeholder="장소를 입력하세요" style="flex:1">
+        </div>
+        <div class="cp-field-row">
+          <span class="cp-label"></span>
+          <button type="button" class="cp-link-btn" onclick="notReady('화상회의')">화상회의 추가</button>
+        </div>
+        <div class="cp-field-row">
+          <span class="cp-label">{{ icon('remind', size=15) }}</span>
+          <select id="cp-sch-remind">
+            <option value="0">정시</option>
+            <option value="5">5분 전 미리 알림</option>
+            <option value="10" selected>10분 전 미리 알림</option>
+            <option value="30">30분 전 미리 알림</option>
+            <option value="60">1시간 전 미리 알림</option>
+            <option value="1440">1일 전 미리 알림</option>
+          </select>
+        </div>
+      </div>
+
+      {# ---------- 할일 ---------- #}
+      <div data-composer-panel="todo" class="composer-panel" hidden>
+        <div class="cp-todo-add-row">
+          <input type="text" id="cp-todo-input" maxlength="60"
+                 placeholder="할 일 추가 (Enter 또는 Tab) / 최대 60자" onkeydown="cpTodoKeydown(event)">
+          <button type="button" class="icon-btn" onclick="notReady('할 일 날짜 지정')">{{ icon('calendar', size=16) }}</button>
+          <button type="button" class="icon-btn" onclick="notReady('할 일 담당자 지정')">{{ icon('org', size=16) }}</button>
+        </div>
+        <ul class="cp-todo-list" id="cp-todo-list"></ul>
+      </div>
+
+      {# ---------- 투표 ---------- #}
+      <div data-composer-panel="vote" class="composer-panel" hidden>
+        <textarea id="cp-vote-desc" rows="2" placeholder="투표에 관한 설명 입력 (옵션)"></textarea>
+        <div class="cp-vote-type-row">
+          <label><input type="radio" name="cp-vote-itemtype" checked> 텍스트</label>
+          <label><input type="radio" name="cp-vote-itemtype" onclick="notReady('날짜형 투표 항목'); this.checked=false; document.querySelector('input[name=cp-vote-itemtype]').checked=true;"> 날짜</label>
+        </div>
+        <div class="cp-vote-items" id="cp-vote-items">
+          <div class="cp-vote-item-row"><input class="cp-vote-item" maxlength="60" placeholder="항목 추가 (Enter 또는 Tab) / 최대 60자"></div>
+          <div class="cp-vote-item-row"><input class="cp-vote-item" maxlength="60" placeholder="항목 추가 (Enter 또는 Tab) / 최대 60자"></div>
+        </div>
+        <button type="button" class="cp-vote-add-btn" onclick="cpAddVoteItem()">{{ icon('plus', size=13) }} 투표 항목 추가</button>
+
+        <div class="cp-toggle-row">
+          <span class="cp-toggle-label">{{ icon('schedule', size=15) }} 투표 마감일</span>
+          <input type="date" id="cp-vote-close">
+        </div>
+        <div class="cp-toggle-row">
+          <span class="cp-toggle-label">{{ icon('check', size=15) }} 복수투표</span>
+          <label class="switch"><input type="checkbox" id="cp-vote-multi"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="cp-toggle-row">
+          <span class="cp-toggle-label">{{ icon('search', size=15) }} 익명투표</span>
+          <label class="switch"><input type="checkbox" id="cp-vote-anon"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="cp-toggle-row">
+          <span class="cp-toggle-label">{{ icon('plus', size=15) }} 투표 중 항목 추가 가능</span>
+          <label class="switch"><input type="checkbox" onclick="event.preventDefault(); notReady('투표 중 항목 추가');"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="cp-toggle-row">
+          <span class="cp-toggle-label">{{ icon('bookmark', size=15) }} 투표 결과 나만 보기</span>
+          <label class="switch"><input type="checkbox" onclick="event.preventDefault(); notReady('투표 결과 나만보기');"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer-foot-bar">
+      <div class="composer-foot-left">
+        <button type="button" class="icon-btn" title="서식" onclick="notReady('서식')">{{ icon('post', size=16) }}</button>
+        <button type="button" class="icon-btn" title="첨부" onclick="notReady('첨부')">{{ icon('file', size=16) }}</button>
+        <button type="button" class="icon-btn" title="위치" onclick="notReady('위치')">
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21s7-6.1 7-11.3A7 7 0 105 9.7C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/>
+          </svg>
+        </button>
+      </div>
+      <div class="composer-foot-right">
+        <select title="공개범위">
+          <option>프로젝트 참여자만</option>
+        </select>
+        <button type="button" class="draft-btn" onclick="notReady('임시저장')">임시저장 0</button>
+        <button type="button" class="submit-btn" onclick="submitComposer()">등록</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{#
+  서버 값을 <script> 문자열 리터럴로 직접 꽂으면(예: |tojson) 이스케이프가 깨질 수 있어(이 프로젝트 Jinja
+  환경엔 tojson 필터가 없다), HTML 속성(자동 이스케이프됨)에 담아 JS에서 읽는 방식으로 안전하게 넘긴다.
+#}
+<div id="composer-meta" hidden
+     data-me-id="{{ me['id'] }}" data-me-name="{{ me['name'] }}" data-me-color="{{ me['profile_color'] }}">
+  {% for o in status_options %}<span class="status-color-entry" data-name="{{ o['name'] }}" data-color="{{ o['color'] }}"></span>{% endfor %}
+</div>
+
+<script>
+/* ---------- 글쓰기 모달 전용 로직 — app.js의 openComposer/closeComposer(이름 계약)에 얹는다 ---------- */
+const _cpMeta = document.getElementById('composer-meta');
+const ME_ID = parseInt(_cpMeta.dataset.meId, 10);
+const ME_NAME = _cpMeta.dataset.meName;
+const ME_COLOR = _cpMeta.dataset.meColor;
+const STATUS_COLOR = {};
+_cpMeta.querySelectorAll('.status-color-entry').forEach(function (el) { STATUS_COLOR[el.dataset.name] = el.dataset.color; });
+const PRIORITY_COLOR = { "낮음": "var(--priority-low)", "보통": "var(--priority-mid)", "높음": "var(--priority-high)", "긴급": "var(--priority-urgent)" };
+
+let cpTodoItems = [];
+
+function openComposerTab(type) {
+  openComposer(type);           // app.js — 탭·패널 토글은 이름 계약이 그대로 처리
+  prepComposerPanel(type);
+}
+
+function prepComposerPanel(type) {
+  if (type === 'schedule') {
+    const startEl = document.getElementById('cp-sch-start');
+    const endEl = document.getElementById('cp-sch-end');
+    if (!startEl.value) {
+      const now = new Date();
+      const end = new Date(now.getTime() + 60 * 60 * 1000);
+      startEl.value = toLocalInputValue(now);
+      endEl.value = toLocalInputValue(end);
+    }
+  }
+}
+
+function toLocalInputValue(d) {
+  const pad = function (n) { return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+    + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function cpTodoKeydown(e) {
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    e.preventDefault();
+    const v = e.target.value.trim().slice(0, 60);
+    if (v) {
+      cpTodoItems.push(v);
+      renderCpTodoList();
+      e.target.value = '';
+    }
+  }
+}
+
+function renderCpTodoList() {
+  const list = document.getElementById('cp-todo-list');
+  list.innerHTML = '';
+  cpTodoItems.forEach(function (t, idx) {
+    const li = document.createElement('li');
+    li.className = 'cp-todo-item';
+    const span = document.createElement('span');
+    span.textContent = t;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'cp-todo-remove'; btn.textContent = '×';
+    btn.onclick = function () { cpTodoItems.splice(idx, 1); renderCpTodoList(); };
+    li.appendChild(span); li.appendChild(btn);
+    list.appendChild(li);
+  });
+}
+
+function cpAddVoteItem() {
+  const wrap = document.getElementById('cp-vote-items');
+  if (wrap.children.length >= 10) { toast('투표 항목은 최대 10개까지 추가할 수 있습니다.'); return; }
+  const row = document.createElement('div');
+  row.className = 'cp-vote-item-row';
+  const input = document.createElement('input');
+  input.className = 'cp-vote-item'; input.maxLength = 60;
+  input.placeholder = '항목 추가 (Enter 또는 Tab) / 최대 60자';
+  row.appendChild(input);
+  wrap.appendChild(row);
+  input.focus();
+}
+
+function collectComposerPayload(type) {
+  const title = document.getElementById('cp-title').value.trim();
+  if (type === 'todo') {
+    return { type: 'todo', items: cpTodoItems.slice() };
+  }
+  const payload = { type: type, title: title };
+  if (type === 'post') {
+    payload.body = document.getElementById('cp-post-body').value.trim();
+  } else if (type === 'task') {
+    payload.status = document.getElementById('cp-task-status').value;
+    const assigneeSel = document.getElementById('cp-task-assignee');
+    if (assigneeSel.value) payload.assignee_ids = [parseInt(assigneeSel.value, 10)];
+    payload.start_date = document.getElementById('cp-task-start').value;
+    payload.due_date = document.getElementById('cp-task-due').value;
+    payload.priority = document.getElementById('cp-task-priority').value;
+    payload.progress = parseInt(document.getElementById('cp-task-progress').value, 10) || 0;
+  } else if (type === 'schedule') {
+    payload.start_at = document.getElementById('cp-sch-start').value.replace('T', ' ');
+    payload.end_at = document.getElementById('cp-sch-end').value.replace('T', ' ');
+    payload.all_day = document.getElementById('cp-sch-allday').checked;
+    payload.location = document.getElementById('cp-sch-location').value.trim();
+    payload.remind_min = parseInt(document.getElementById('cp-sch-remind').value, 10);
+    payload.attendee_ids = Array.from(document.querySelectorAll('.cp-attendee')).map(function (el) { return parseInt(el.value, 10); });
+  } else if (type === 'vote') {
+    payload.body = document.getElementById('cp-vote-desc').value.trim();
+    payload.items = Array.from(document.querySelectorAll('.cp-vote-item'))
+      .map(function (el) { return el.value.trim(); }).filter(Boolean);
+    payload.close_at = document.getElementById('cp-vote-close').value;
+    payload.multi_select = document.getElementById('cp-vote-multi').checked;
+    payload.anonymous = document.getElementById('cp-vote-anon').checked;
+  }
+  return payload;
+}
+
+async function submitComposer() {
+  const modal = document.getElementById('composer-modal');
+  const type = modal.dataset.activeType || 'post';
+  const pid = modal.dataset.pid;
+
+  if (type === 'todo') {
+    if (!cpTodoItems.length) { toast('할 일을 하나 이상 입력하세요.'); return; }
+  } else {
+    const title = document.getElementById('cp-title').value.trim();
+    if (!title) { toast('제목을 입력하세요.'); return; }
+    if (type === 'vote') {
+      const filled = Array.from(document.querySelectorAll('.cp-vote-item')).map(function (el) { return el.value.trim(); }).filter(Boolean);
+      if (filled.length < 2) { toast('투표 항목을 2개 이상 입력하세요.'); return; }
+    }
+  }
+
+  const payload = collectComposerPayload(type);
+  let result;
+  try {
+    result = await flowFetch('/api/projects/' + pid + '/posts', payload);
+  } catch (e) {
+    return; // flowFetch가 이미 toast로 알림
+  }
+
+  closeComposer();
+  toast('등록했습니다.');
+
+  if (type === 'todo' && result.posts) {
+    result.posts.forEach(function (p) {
+      if (window.addPostToFeed) window.addPostToFeed({ id: p.id, type: 'todo', title: p.title, created_at: p.created_at });
+    });
+  } else if (window.addPostToFeed) {
+    window.addPostToFeed(Object.assign({}, payload, result));
+  }
+  resetComposerForm();
+}
+
+function resetComposerForm() {
+  document.getElementById('cp-title').value = '';
+  document.getElementById('cp-post-body').value = '';
+  document.getElementById('cp-task-status').selectedIndex = 0;
+  document.getElementById('cp-task-assignee').value = '';
+  document.getElementById('cp-task-start').value = '';
+  document.getElementById('cp-task-due').value = '';
+  document.getElementById('cp-task-priority').value = '';
+  document.getElementById('cp-task-progress').value = '0';
+  document.getElementById('cp-task-progress-val').textContent = '0%';
+  document.getElementById('cp-sch-start').value = '';
+  document.getElementById('cp-sch-end').value = '';
+  document.getElementById('cp-sch-allday').checked = false;
+  document.getElementById('cp-sch-location').value = '';
+  document.getElementById('cp-sch-remind').value = '10';
+  document.querySelectorAll('.cp-attendee').forEach(function (el) { el.checked = el.disabled; });
+  cpTodoItems = []; renderCpTodoList();
+  document.getElementById('cp-todo-input').value = '';
+  document.getElementById('cp-vote-desc').value = '';
+  document.getElementById('cp-vote-close').value = '';
+  document.getElementById('cp-vote-multi').checked = false;
+  document.getElementById('cp-vote-anon').checked = false;
+  const itemsWrap = document.getElementById('cp-vote-items');
+  Array.from(itemsWrap.children).forEach(function (row, idx) {
+    if (idx >= 2) row.remove(); else row.querySelector('input').value = '';
+  });
+}
+</script>

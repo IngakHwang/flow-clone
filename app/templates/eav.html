@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ project['title'] }} — EAV 검증{% endblock %}
+{% block content %}
+{% include "_tabs.html" %}
+
+<div class="eav-page">
+<section class="card">
+  <h2>① 피벗 뷰 — 업무 × 동적 컬럼</h2>
+  <p class="hint">POST에는 상태·마감일 같은 컬럼이 <b>없습니다</b>. 아래 표의 속성 열은 전부
+     COLUMN_DATA를 피벗해서 만든 것입니다. 빈칸 = EAV 행이 없는 것(희소성) — 정상입니다.</p>
+  {% if not rows %}
+  <p class="empty"><b>아직 업무가 없어 표가 비어 있습니다</b> — 보드 탭에서 업무를 추가하면 여기 피벗이 채워집니다.
+     (아래 ②의 SQL은 데이터와 무관하게 항상 표시됩니다)</p>
+  {% endif %}
+  <table class="grid">
+    <tr><th>#</th><th>업무</th>{% for d in defs %}<th>{{ d['name'] }}<br><small>{{ d['type'] }}</small></th>{% endfor %}</tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r['seq_no'] }}</td>
+      <td><a href="/posts/{{ r['id'] }}">{{ r['title'] }}</a></td>
+      {% for d in defs %}<td>{{ r['c' ~ d['id']] if r['c' ~ d['id']] is not none else '' }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section class="card">
+  <h2>② 실제 실행된 피벗 SQL</h2>
+  <pre>{{ pivot_sql }}</pre>
+</section>
+
+<section class="card">
+  <h2>③ COLUMN_DATA 원본 행 ({{ raw | length }}개)</h2>
+  <table class="grid">
+    <tr><th>row</th><th>업무</th><th>컬럼(COLUMN_DEF)</th><th>타입</th><th>value</th></tr>
+    {% for r in raw %}
+    <tr><td>{{ r['id'] }}</td><td>#{{ r['seq_no'] }} {{ r['title'] }}</td>
+        <td>{{ r['col_name'] }}</td><td>{{ r['col_type'] }}</td><td>{{ r['value'] }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="hint">보드에서 카드를 옮긴 뒤 이 화면을 새로고침하면, 위 ①의 셀과 ③의 행이 같이
+     바뀌는지로 EAV 경로(upsert/삭제)를 눈으로 검증할 수 있습니다.</p>
+</section>
+</div>
+{% endblock %}

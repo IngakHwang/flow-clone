@@ -1,0 +1,220 @@
+/* pages.css — D(전역·부가 화면) 전용 스타일시트.
+   대상: all_tasks.html · gantt_all.html · recent.html · project_gantt.html ·
+        project_calendar.html · project_files.html · project_noti.html · project_insight.html · members.html
+   board.css(C 소유)·feed.css(B 소유)에는 기대지 않는다 — 이름이 같은 클래스가 있어도 이 파일 안에서
+   독립적으로 정의해서, 다른 담당자가 자기 CSS를 고쳐도 이 화면들이 깨지지 않게 분리했다.
+   색 토큰은 새로 만들지 않고 style.css의 --color-*·--status-*·--priority-*·--avatar-* 변수만 쓴다. */
+
+.page-head-icon { color: var(--color-primary); }
+
+/* ---------- 표 공용 (전체 업무) ---------- */
+.gd-table-wrap {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+  box-shadow: var(--shadow-xs);
+}
+table.gd-table { border-collapse: collapse; width: 100%; font-size: 13.5px; white-space: nowrap; }
+table.gd-table th {
+  text-align: left;
+  padding: 10px var(--space-3);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+}
+table.gd-table td { padding: 9px var(--space-3); border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+table.gd-table tr:last-child td { border-bottom: 0; }
+table.gd-table tbody tr:hover { background: var(--color-primary-softer); }
+table.gd-table .task-name-cell a { font-weight: 600; color: var(--color-text); }
+table.gd-table .task-name-cell a:hover { color: var(--color-primary); }
+
+.gd-proj-cell { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.gd-proj-cell .proj-chip { width: 8px; height: 8px; border-radius: 3px; flex: none; }
+
+.gd-status-cell { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.gd-assignees { display: inline-flex; align-items: center; }
+.gd-assignees .avatar { width: 24px; height: 24px; font-size: 11px; margin-left: -6px; border: 2px solid var(--color-surface, #fff); }
+.gd-assignees .avatar:first-child { margin-left: 0; }
+.gd-empty-cell { color: var(--color-text-tertiary); }
+
+/* ---------- 워크스페이스 멤버 표 ---------- */
+.member-name-cell { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+
+.gd-progress { display: inline-flex; align-items: center; gap: 8px; }
+.gd-progress .bar { width: 60px; height: 6px; border-radius: var(--radius-pill); background: var(--color-border); overflow: hidden; flex: none; }
+.gd-progress .bar span { display: block; height: 100%; background: var(--color-primary); border-radius: var(--radius-pill); }
+.gd-progress .pct { font-size: 12px; color: var(--color-text-tertiary); font-family: var(--font-mono); }
+
+/* ---------- 간트 (전체 간트·프로젝트 간트 공용) ---------- */
+.gd-gantt { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow-x: auto; box-shadow: var(--shadow-xs); }
+.gd-gantt-inner { min-width: 760px; }
+.gd-gantt-row { display: grid; grid-template-columns: var(--gd-name-w, 220px) 1fr; align-items: center; gap: var(--space-3); padding: 8px var(--space-3); border-bottom: 1px solid var(--color-border); }
+.gd-gantt-row:last-child { border-bottom: 0; }
+.gd-gantt-row.head { background: var(--color-surface-muted); color: var(--color-text-tertiary); font-size: 11.5px; font-weight: 700; }
+.gd-gantt-head-months { padding-top: 6px; padding-bottom: 2px; border-bottom: 0; }
+.gd-gantt-head-days { padding-top: 0; padding-bottom: 6px; }
+.gd-gantt-head-label { font-size: 11px; font-weight: 600; color: var(--color-text-tertiary); }
+.gd-gantt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-gantt-name .proj-name-sm { display: inline-flex; align-items: center; color: var(--color-text-tertiary); font-size: 11.5px; font-weight: 400; }
+.gd-gantt-sub { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.gd-gantt-status { flex: none; font-size: 12px; color: var(--color-text-tertiary); }
+.gd-assignees-sm .avatar { width: 18px; height: 18px; font-size: 9.5px; margin-left: -5px; border: 1.5px solid var(--color-surface, #fff); }
+.gd-assignees-sm .avatar:first-child { margin-left: 0; }
+
+.gd-track {
+  position: relative;
+  height: 24px;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-sm);
+  background-image: repeating-linear-gradient(90deg, var(--color-border) 0, var(--color-border) 1px, transparent 1px, transparent var(--gd-day-w, 25%));
+}
+.gd-track-months, .gd-track-days { background: transparent; height: 16px; }
+.gd-month-seg {
+  position: absolute; top: 0; height: 100%;
+  padding-left: 6px; box-sizing: border-box;
+  border-left: 1px solid var(--color-border);
+  font-size: 11px; font-weight: 700; color: var(--color-text-secondary);
+  white-space: nowrap; overflow: hidden;
+}
+.gd-day-tick {
+  position: absolute; top: 0; transform: translateX(-50%);
+  font-size: 10px; color: var(--color-text-tertiary); white-space: nowrap;
+}
+.gd-day-tick.sat { color: var(--status-progress); }
+.gd-day-tick.sun { color: var(--color-danger); }
+.gd-day-tick.today { color: var(--color-danger); font-weight: 800; }
+.gd-today-line { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--color-danger); z-index: 2; }
+.gd-today-label {
+  position: absolute; top: -20px; transform: translateX(-50%);
+  font-size: 10.5px; font-weight: 700; color: var(--color-danger); white-space: nowrap;
+}
+.gd-bar {
+  position: absolute;
+  top: 3px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  min-width: 6px;
+  box-shadow: var(--shadow-xs);
+}
+.gd-nobar { font-size: 12px; color: var(--color-text-tertiary); padding-left: 4px; }
+
+/* ---------- 캘린더 ---------- */
+.gd-cal-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); flex-wrap: wrap; }
+.gd-cal-nav { display: flex; align-items: center; gap: 6px; }
+.gd-cal-nav .cal-arrow {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--color-surface-muted); border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+.gd-cal-nav .cal-arrow:hover { color: var(--color-primary); border-color: var(--color-primary); }
+.gd-cal-nav .cal-prev svg { transform: rotate(90deg); }
+.gd-cal-nav .cal-next svg { transform: rotate(-90deg); }
+.gd-cal-month { font-size: 16px; font-weight: 800; margin: 0 2px; }
+.gd-cal-nav .cal-today-btn {
+  margin-left: 6px; padding: 5px 14px; border-radius: var(--radius-pill);
+  background: var(--color-surface-muted); border: 1px solid var(--color-border);
+  color: var(--color-text-secondary); font-weight: 700; font-size: 13px;
+}
+.gd-cal-nav .cal-today-btn:hover { color: var(--color-primary); border-color: var(--color-primary); }
+.gd-cal-nav .cal-today-btn.on { background: var(--color-primary-softer); color: var(--color-primary); border-color: var(--color-primary); }
+.gd-cal-legend { font-size: 12.5px; color: var(--color-text-tertiary); display: flex; align-items: center; gap: var(--space-4); }
+.gd-cal-legend .lg { display: inline-flex; align-items: center; gap: 5px; }
+
+.gd-cal-grid { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-xs); }
+table.gd-cal-table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 0; }
+table.gd-cal-table th {
+  padding: 9px; background: var(--color-surface-muted); border-bottom: 1px solid var(--color-border);
+  font-size: 12px; font-weight: 700; color: var(--color-text-tertiary); text-align: center;
+}
+table.gd-cal-table td {
+  vertical-align: top; height: 96px; padding: 6px; border: 1px solid var(--color-border);
+}
+td.gd-cal-today { background: var(--color-primary-softer); }
+td.gd-cal-empty { background: var(--color-surface-muted); }
+.gd-cal-daynum { font-size: 12.5px; font-weight: 700; color: var(--color-text-secondary); }
+td.gd-cal-today .gd-cal-daynum {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--color-primary); color: #fff;
+}
+.gd-cal-event {
+  display: flex; align-items: center; gap: 4px; margin-top: 4px;
+  font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.gd-cal-event a { color: inherit; overflow: hidden; text-overflow: ellipsis; }
+.gd-cal-event .dot { width: 7px; height: 7px; flex: none; box-shadow: none; }
+
+/* ---------- 최근 업데이트 (피드형 리스트) ---------- */
+.gd-recent-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.gd-recent-item {
+  display: flex; align-items: center; gap: var(--space-3);
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4); box-shadow: var(--shadow-xs);
+}
+.gd-recent-item:hover { border-color: var(--color-primary); }
+.gd-recent-main { flex: 1; min-width: 0; }
+.gd-recent-title { display: block; font-weight: 700; font-size: 14px; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-recent-title:hover { color: var(--color-primary); }
+.gd-recent-meta { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--color-text-tertiary); }
+.gd-recent-meta .proj-chip { width: 7px; height: 7px; border-radius: 2px; }
+.gd-recent-type { flex: none; }
+
+/* ---------- 알림함 (전역/프로젝트 공용) ---------- */
+.gd-noti-unread { border-color: var(--color-primary); background: var(--color-primary-softer); }
+.gd-noti-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger); }
+
+/* ---------- 알림함: 폰 알림(웹 푸시) 켜기/끄기 패널 ---------- */
+.push-panel {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  padding: var(--space-4); margin-bottom: var(--space-4);
+}
+.push-panel-text { min-width: 220px; }
+.push-panel-title { font-weight: 700; font-size: 14px; color: var(--color-text); }
+.push-panel-desc { margin-top: 2px; font-size: 12.5px; color: var(--color-text-tertiary); line-height: 1.5; }
+.push-btn {
+  flex: none; border-radius: var(--radius-md); padding: 10px var(--space-4);
+  font-weight: 700; font-size: 13.5px; background: var(--color-primary); color: #fff;
+  box-shadow: var(--shadow-xs); transition: background 0.15s ease;
+}
+.push-btn:hover { background: var(--color-primary-hover); }
+.push-btn.push-btn-off { background: var(--color-surface-muted); color: var(--color-text-secondary); box-shadow: none; border: 1px solid var(--color-border-strong); }
+.push-btn.push-btn-off:hover { background: var(--color-border); }
+.push-btn:disabled { opacity: 0.55; cursor: default; }
+
+/* ---------- 빈 상태 일러스트 (파일·알림·인사이트 공용) ---------- */
+.gd-empty-wrap {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--space-4); padding: var(--space-7) var(--space-4);
+  background: var(--color-surface); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg);
+  text-align: center;
+}
+.gd-empty-illust { color: var(--color-border-strong); }
+.gd-empty-wrap p { color: var(--color-text-tertiary); font-size: 13.5px; line-height: 1.6; max-width: 380px; }
+.gd-empty-wrap b { color: var(--color-text-secondary); }
+
+/* ---------- 인사이트: 위젯 자리(안내용, 실데이터 없음) ---------- */
+.gd-widget-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); flex-wrap: wrap; gap: var(--space-2); }
+.gd-widget-row .hint { flex: 1; min-width: 240px; }
+
+@media (max-width: 640px) {
+  table.gd-cal-table td { height: 64px; }
+  .gd-gantt-row { grid-template-columns: 140px 1fr; }
+
+  /* 캘린더 표 — 컬럼(요일)을 억지로 찌그러뜨리지 않고, 폭이 모자라면 표 전체를 가로로 스크롤 */
+  .gd-cal-grid { overflow-x: auto; }
+  table.gd-cal-table { min-width: 560px; table-layout: auto; }
+
+  /* 알림함(/noti) 목록 — 폰 폭에서 제목·부가정보가 한 줄 강제 말줄임 대신 자연스럽게 줄바꿈되게,
+     아바타·읽지않음 점과의 간격이 좁아지지 않게 살짝 손본다. */
+  .gd-recent-item { gap: var(--space-2); padding: var(--space-3); align-items: flex-start; }
+  .gd-recent-title { white-space: normal; overflow: visible; text-overflow: clip; }
+  .gd-recent-meta { flex-wrap: wrap; row-gap: 2px; }
+  .gd-recent-item .avatar { margin-top: 1px; }
+}

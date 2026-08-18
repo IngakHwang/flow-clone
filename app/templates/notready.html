@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ label }} — 이번엔 안 만들었습니다{% endblock %}
+{% block content %}
+<div class="empty notready">
+  <svg class="empty-illust" viewBox="0 0 96 80" width="96" height="80" fill="none"
+       stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="18" y="30" width="60" height="40" rx="6"/>
+    <path d="M18 45h60"/>
+    <path d="M40 30v-9a8 8 0 0116 0v9" stroke-dasharray="3 4"/>
+    <circle cx="48" cy="58" r="7"/>
+    <path d="M48 54.5v4l2.6 1.6" stroke-width="1.4"/>
+  </svg>
+  <b>{{ label }}은(는) 이 실험에서 이번에 안 만들었습니다.</b>
+  <p>flow-clone은 "AI가 flow를 얼마나 비슷하게 따라 만들 수 있나"를 보는 실험이라, 범위를 정해 두고
+    그 밖의 기능은 이렇게 안내 화면으로만 연결해 뒀습니다.</p>
+  <a class="back-link" href="/">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    홈으로 돌아가기
+  </a>
+</div>
+{% endblock %}

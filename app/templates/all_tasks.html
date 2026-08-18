@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, container_chip %}
+{% block title %}전체 업무 — flow-clone{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/pages.css">{% endblock %}
+{% block content %}
+{# 프로젝트 색(칩)은 새 컨테이너 팔레트, 아바타색(이름 길이 기반 폴백)은 기존 팔레트 그대로 — 서로 다른 용도라 분리 #}
+{% set proj_palette = ['#e5484d', '#1f6feb', '#f2b705', '#2f9e44', '#f76b15', '#ec4899'] %}
+{% set avatar_palette = ['#3366ff', '#12b886', '#f2a600', '#e5484d', '#a855f7', '#0ea5e9'] %}
+{% set STATUS_VAR = {'대기': 'var(--status-wait)', '진행': 'var(--status-progress)', '피드백': 'var(--status-feedback)', '완료': 'var(--status-done)'} %}
+{% set PRI_VAR = {'낮음': 'var(--priority-low)', '보통': 'var(--priority-mid)', '높음': 'var(--priority-high)', '긴급': 'var(--priority-urgent)'} %}
+<h1><span class="page-head-icon">{{ icon('task') }}</span> 전체 업무</h1>
+<p class="hint">사이드바 "모아보기 &gt; 전체 업무" — 모든 프로젝트의 업무를 한 표로 모아 보여줍니다.
+   어느 프로젝트에 업무를 새로 추가해도 이 표에 바로 나타납니다.</p>
+
+{% if not tasks %}
+<p class="empty">아직 업무가 없습니다 — 프로젝트 안 업무 탭에서 업무를 추가해 보세요.</p>
+{% else %}
+<div class="gd-table-wrap">
+  <table class="gd-table">
+    <thead>
+      <tr><th>프로젝트</th><th>업무명</th><th>상태</th><th>담당자</th><th>마감일</th><th>우선순위</th><th>진척도</th><th>업무번호</th></tr>
+    </thead>
+    <tbody>
+      {% for t in tasks %}
+      <tr data-post="{{ t['id'] }}">
+        <td>
+          <a class="gd-proj-cell" href="/projects/{{ t['project_id'] }}">
+            {{ container_chip(proj_palette[t['project_id'] % 6]) }}
+            {{ t['project_title'] }}
+          </a>
+        </td>
+        <td class="task-name-cell"><a href="/posts/{{ t['id'] }}">{{ t['title'] }}</a></td>
+        <td>
+          {% if t['status'] %}
+          <span class="gd-status-cell"><span class="dot" style="background:{{ STATUS_VAR.get(t['status'], 'var(--color-text-tertiary)') }}"></span>{{ t['status'] }}</span>
+          {% else %}<span class="gd-empty-cell">미지정</span>{% endif %}
+        </td>
+        <td>
+          {% if t['assignees'] %}
+          <span class="gd-assignees">
+            {% for nm in t['assignees'].split(', ') %}<span class="avatar" style="background:{{ avatar_palette[(nm | length) % 6] }}">{{ nm | first }}</span>{% endfor %}
+          </span>
+          {% else %}<span class="gd-empty-cell">—</span>{% endif %}
+        </td>
+        <td>{{ t['due'] or '—' }}</td>
+        <td>
+          {% if t['priority'] %}<span class="chip" style="background:{{ PRI_VAR.get(t['priority'], 'var(--color-text-tertiary)') }}">{{ t['priority'] }}</span>
+          {% else %}<span class="gd-empty-cell">—</span>{% endif %}
+        </td>
+        <td class="gd-progress">
+          <span class="bar"><span style="width:{{ t['progress'] or 0 }}%"></span></span>
+          <span class="pct">{{ t['progress'] or 0 }}%</span>
+        </td>
+        <td class="seq">#{{ t['seq_no'] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

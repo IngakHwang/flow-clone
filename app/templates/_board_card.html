@@ -1,0 +1,24 @@
+{#
+  칸반 카드 — board.html의 두 곳(보드 뷰의 각 컬럼)에서 include된다.
+  board.html이 미리 만들어 둔 avatar_color_map(이름을 profile_color로 잇는 지도)을 그대로 물려받아 쓴다
+  (Jinja include는 부모 템플릿의 변수 컨텍스트를 그대로 공유하므로 별도 전달 불필요).
+  단, {% from %}로 들여온 매크로는 컨텍스트가 아니라 템플릿 자체 이름공간이라 include로 안 넘어온다 — 그래서 여기서 다시 import.
+#}
+{% from "_icons.html" import icon %}
+<a class="card task" data-post="{{ t['id'] }}" href="/posts/{{ t['id'] }}">
+  <div class="task-top">
+    <span class="seq">#{{ t['seq_no'] }}</span>
+    <span class="task-title">{{ t['title'] }}</span>
+    {% if t['priority'] %}<span class="chip mini-chip" style="background:{{ pri_colors.get(t['priority'], '#8f9bb3') }}">{{ t['priority'] }}</span>{% endif %}
+  </div>
+  {% if t['due'] or t['assignees'] %}
+  <span class="meta">
+    {% if t['due'] %}<span class="meta-item card-due">{{ icon('calendar', size=13) }}{{ t['due'] }}</span>{% endif %}
+    {% if t['assignees'] %}
+    <span class="meta-item card-assignees">
+      {% for nm in t['assignees'].split(', ') %}<span class="avatar" style="background:{{ avatar_color_map.get(nm, '#8f9bb3') }}">{{ nm|first }}</span>{% endfor %}
+    </span>
+    {% endif %}
+  </span>
+  {% endif %}
+</a>

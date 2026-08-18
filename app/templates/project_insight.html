@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ project['title'] }} — 인사이트{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/pages.css">{% endblock %}
+{% block content %}
+{% include "_tabs.html" %}
+<div class="gd-empty-wrap">
+  <span class="gd-empty-illust">{{ icon('insight', size=64) }}</span>
+  <p><b>인사이트(위젯 대시보드) 탭은 이번에 안 만들었습니다.</b><br>
+    전체 통계가 필요하면 업무 탭의 표·보드에서 상태별 개수를 직접 셀 수 있습니다.<br>
+    (가짜 그래프를 보여주는 대신, 정직하게 비어 있다고 안내합니다.)</p>
+</div>
+{% endblock %}

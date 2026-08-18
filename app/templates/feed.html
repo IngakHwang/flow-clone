@@ -1,0 +1,484 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ project['title'] }} — 피드{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/feed.css">{% endblock %}
+{% block content %}
+{% include "_tabs.html" %}
+
+{# ---------- 만들기 + 버튼(FAB) — 폰 폭 전용, 데스크톱은 CSS로 숨김(위 글쓰기 상자 유지) ----------
+   openComposerTab(type)이 아니라 openComposer(type)을 그대로 부른다(app.js 이름 계약) — closeFabDial()로
+   먼저 다이얼을 접고 나서 모달을 연다. 순서 = 아래(FAB에 가까움)에서 위로: 투표·할일·일정·업무·글. #}
+<div class="mobile-fab-wrap">
+  <div class="fab-dial" id="fab-dial" hidden>
+    <button type="button" class="fab-dial-item" onclick="closeFabDial(); openComposer('vote')">{{ icon('vote', size=17) }}<span>투표</span></button>
+    <button type="button" class="fab-dial-item" onclick="closeFabDial(); openComposer('todo')">{{ icon('todo', size=17) }}<span>할 일</span></button>
+    <button type="button" class="fab-dial-item" onclick="closeFabDial(); openComposer('schedule')">{{ icon('schedule', size=17) }}<span>일정</span></button>
+    <button type="button" class="fab-dial-item" onclick="closeFabDial(); openComposer('task')">{{ icon('task', size=17) }}<span>업무</span></button>
+    <button type="button" class="fab-dial-item" onclick="closeFabDial(); openComposer('post')">{{ icon('post', size=17) }}<span>글</span></button>
+  </div>
+  <button type="button" class="fab-btn" id="fab-btn" aria-haspopup="true" aria-expanded="false" aria-label="만들기" onclick="toggleFabDial()">
+    {{ icon('plus', size=24, cls='fab-plus-ico') }}
+  </button>
+</div>
+
+{# main.py 소유 POST_TYPES는 'todo' 라벨을 "할일"로 준다(실물은 "할 일" 띄어쓰기) — main.py를 못 고치니
+   화면 표시용 라벨만 여기서 겹쳐 쓴다. type 키·API 값은 그대로 POST_TYPES/서버 값을 쓴다. #}
+{% set POST_TYPE_LABELS = {'post': POST_TYPES['post'], 'task': POST_TYPES['task'], 'schedule': POST_TYPES['schedule'], 'todo': '할 일', 'vote': POST_TYPES['vote']} %}
+
+<div class="feed-layout">
+<div class="feed-main">
+
+{# ---------- 글쓰기 상자 — 아이콘 탭 클릭 시 openComposer(type)로 모달만 연다(인라인 폼 없음) ---------- #}
+<section class="composer-trigger">
+  <div class="composer-trigger-tabs" role="tablist">
+    <button type="button" class="composer-trigger-tab" onclick="openComposerTab('post')">{{ icon('post', size=16) }} 글</button>
+    <button type="button" class="composer-trigger-tab" onclick="openComposerTab('task')">{{ icon('task', size=16) }} 업무</button>
+    <button type="button" class="composer-trigger-tab" onclick="openComposerTab('schedule')">{{ icon('schedule', size=16) }} 일정</button>
+    <button type="button" class="composer-trigger-tab" onclick="openComposerTab('todo')">{{ icon('todo', size=16) }} 할 일</button>
+    <button type="button" class="composer-trigger-tab" onclick="openComposerTab('vote')">{{ icon('vote', size=16) }} 투표</button>
+  </div>
+  <div class="composer-trigger-input" onclick="openComposerTab('post')">
+    <span>여기에 내용을 작성해 주세요</span>
+    <span class="cti-actions">
+      <button type="button" title="첨부" onclick="event.stopPropagation(); notReady('첨부')">{{ icon('file', size=16) }}</button>
+      <button type="button" title="서식" onclick="event.stopPropagation(); notReady('서식')">{{ icon('post', size=16) }}</button>
+    </span>
+  </div>
+</section>
+
+<div class="feed-toolbar">
+  <span class="ft-all">전체</span>
+  <button type="button" class="ft-filter" onclick="notReady('필터')">{{ icon('filter', size=14) }} 필터</button>
+  <span class="ft-views">
+    <button type="button" class="ft-view-btn on" title="목록형" onclick="notReady('보기 전환')">{{ icon('post', size=14) }}</button>
+    <button type="button" class="ft-view-btn" title="보드형" onclick="notReady('보기 전환')">{{ icon('gantt', size=14) }}</button>
+  </span>
+</div>
+
+{% if not posts %}
+<p class="empty" id="feed-empty">아직 게시물이 없습니다 — 위 글쓰기 상자에서 첫 게시물을 올려 보세요.</p>
+{% endif %}
+
+<div class="feed" id="feed-list">
+  {% for p in posts %}
+  <div class="card post" data-post-id="{{ p['id'] }}" data-type="{{ p['type'] }}" data-pid="{{ project['id'] }}"
+       style="--accent:{{ TYPE_COLORS[p['type']] }}">
+    <div class="post-head">
+      <span class="avatar" style="background:{{ p['author_color'] }}">{{ p['author'][0] }}</span>
+      <div class="post-head-meta">
+        <b class="post-author" style="color:{{ p['author_color'] }}">{{ p['author'] }}</b>
+        <span class="post-time">{{ p['created_at'] }}</span>
+      </div>
+      <span class="badge" style="background:{{ TYPE_COLORS[p['type']] }}">{{ POST_TYPE_LABELS[p['type']] }}</span>
+      <span class="post-head-actions">
+        <button type="button" class="icon-btn" title="고정" onclick="notReady('게시물 고정')">{{ icon('star', size=15) }}</button>
+        <button type="button" class="icon-btn" title="더보기" onclick="notReady('게시물 메뉴')">{{ icon('dots', size=15) }}</button>
+      </span>
+    </div>
+
+    <div class="post-title-row">
+      <a class="post-title" href="/posts/{{ p['id'] }}">{{ p['title'] }}</a>
+      {% if p['type'] == 'task' and p['seq_no'] %}<span class="task-seq-badge">업무번호 {{ p['seq_no'] }}</span>{% endif %}
+    </div>
+    {% if p['body'] %}<p class="body-preview">{{ p['body'][:160] }}</p>{% endif %}
+
+    {% if p['type'] == 'task' %}
+    <div class="task-fields-box">
+      <div class="field-row">
+        <span class="field-label">상태</span>
+        <span class="status-select-wrap">
+          <span class="dot" data-status-dot style="background:{{ status_colors.get(p['status'], '#8f9bb3') }}"></span>
+          <select class="status-inline" onchange="cardSetStatus({{ p['id'] }}, this)">
+            <option value="" {% if not p['status'] %}selected{% endif %}>— 미지정 —</option>
+            {% for o in status_options %}
+            <option value="{{ o['name'] }}" data-color="{{ o['color'] }}" {% if p['status'] == o['name'] %}selected{% endif %}>{{ o['name'] }}</option>
+            {% endfor %}
+          </select>
+          {{ icon('caret', size=13, cls='status-caret') }}
+        </span>
+      </div>
+      <div class="field-row">
+        <span class="field-label">담당자</span>
+        <span class="assignee-chip-list" data-assignee-slot><span class="hint">불러오는 중…</span></span>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if p['type'] == 'schedule' %}
+    <div class="schedule-info">
+      <div class="schedule-info-row">{{ icon('schedule', size=15) }}
+        <span>{{ p['sched_start'] }} ~ {{ p['sched_end'] }}</span>
+        {% if p['sched_all_day'] %}<span class="badge-soft">하루 종일</span>{% endif %}
+      </div>
+      {% if p['sched_location'] %}
+      <div class="schedule-info-row">{{ icon('file', size=15) }}<span>{{ p['sched_location'] }}</span></div>
+      {% endif %}
+      <div class="schedule-info-row">{{ icon('remind', size=15) }}<span>{{ p['sched_remind_min'] }}분 전 미리 알림</span></div>
+      <div class="schedule-info-row schedule-attendees">
+        <span class="field-label">참석자</span>
+        <span class="assignee-chip-list" data-assignee-slot><span class="hint">불러오는 중…</span></span>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if p['type'] == 'vote' %}
+    <div class="vote-info">
+      <ul class="vote-item-list" data-vote-slot><li class="hint">불러오는 중…</li></ul>
+      <div class="vote-meta-row">
+        {% if p['vote_close_at'] %}<span class="vote-close">마감 {{ p['vote_close_at'] }}</span>{% endif %}
+        <span class="vote-badges">
+          {% if p['vote_multi_select'] %}<span class="badge-soft">복수선택</span>{% endif %}
+          {% if p['vote_anonymous'] %}<span class="badge-soft">익명</span>{% endif %}
+        </span>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if p['type'] == 'task' %}
+    <button type="button" class="more-toggle" onclick="cardToggleMore(this)">
+      {{ icon('plus', size=13, cls='more-toggle-ico') }} <span data-more-label>추가 항목 보기</span>
+    </button>
+    <div class="more-body" hidden data-more-body>
+      <dl class="more-attrs" data-more-attrs><span class="hint">불러오는 중…</span></dl>
+      <div class="subtasks-inline">
+        <h3 class="subtasks-inline-title">하위업무</h3>
+        <ul class="subtask-list" data-subtask-list></ul>
+        <form class="quick-add subtask-add" onsubmit="return cardAddSubtask(event, {{ p['id'] }})">
+          <input name="title" placeholder="+ 하위업무 추가 (Enter)" maxlength="120" required>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="action-bar">
+      <button type="button" class="action-btn {{ 'on' if p['liked_by_me'] }}" onclick="cardToggleLike({{ p['id'] }}, this)">
+        {{ icon('like', size=16) }}<span>좋아요</span><span data-like-count class="action-count">{{ p['like_count'] }}</span>
+      </button>
+      <button type="button" class="action-btn" onclick="cardFocusComment(this)">{{ icon('comment', size=16) }}<span>댓글작성</span></button>
+      <button type="button" class="action-btn" onclick="notReady('북마크')">{{ icon('bookmark', size=16) }}<span>북마크</span></button>
+      <button type="button" class="action-btn" onclick="notReady('다시 알림')">{{ icon('remind', size=16) }}<span>다시 알림</span></button>
+      <span class="action-spacer"></span>
+      <span class="read-count">읽음 {{ p['read_count'] }}</span>
+    </div>
+
+    <div class="remarks-mini">
+      <div class="remarks-tabs">
+        <span class="remarks-tab on">전체 <b data-remark-total>{{ p['n_remarks'] }}</b></span>
+        <span class="remarks-tab">댓글 <b data-remark-count>{{ p['n_remarks'] }}</b></span>
+      </div>
+      {% set p_activities = activities_by_post.get(p['id'], []) %}
+      {% if p_activities %}
+      {# ---------- 활동 기록(POST_ACTIVITY) — 댓글과 다른 테이블, 댓글 수(n_remarks)엔 안 섞이는 회색 줄 ---------- #}
+      <div class="activity-mini-list">
+        {% for a in p_activities %}
+        <div class="activity-row" data-activity-id="{{ a['id'] }}">
+          <span class="activity-dot" aria-hidden="true"></span>
+          <span class="activity-text"><b style="color:{{ a['actor_color'] }}">{{ a['actor'] }}</b>님이 {{ a['body'] }}
+            <span class="post-time">· {{ a['created_at'] }}</span></span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <ul class="remarks-mini-list" data-remarks-list></ul>
+      <form class="comment-add-row" onsubmit="return cardAddRemark(event, {{ p['id'] }})">
+        <span class="avatar avatar-sm" style="background:{{ me['profile_color'] }}">{{ me['name'][0] }}</span>
+        <input name="body" placeholder="{{ me['name'] }}(으)로 댓글 쓰기" maxlength="500" required>
+        <button type="submit" class="mini">댓글</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+</div>{# /.feed-main #}
+
+{# ---------- 오른쪽 참여자 패널 ---------- #}
+<aside class="feed-side">
+  <div class="side-panel">
+    <div class="side-panel-head">참여자 {{ members|length }}</div>
+    <div class="side-panel-toggle-row">
+      <span class="stp-icon">{{ icon('insight', size=14) }}</span>
+      <span class="stp-label">Repattern<br><small class="hint">AI 에이전트</small></span>
+      <label class="switch"><input type="checkbox" onclick="event.preventDefault(); notReady('Repattern AI')"><span class="track"></span><span class="thumb"></span></label>
+    </div>
+    <div class="side-panel-section-title">프로젝트 관리자 ({{ members|length }})</div>
+    {% for m in members %}
+    <div class="member-row">
+      <span class="avatar avatar-sm" style="background:{{ m['profile_color'] }}">{{ m['name'][0] }}</span>
+      <span class="member-name">{{ m['name'] }}</span>
+      {% if m['id'] == me['id'] %}<span class="me-tag">(나)</span>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="side-panel-actions">
+      <button type="button" onclick="notReady('채팅')">{{ icon('comment', size=15) }} 채팅</button>
+      <button type="button" onclick="notReady('화상회의')">{{ icon('schedule', size=15) }} 화상회의</button>
+    </div>
+  </div>
+</aside>
+</div>{# /.feed-layout #}
+
+{% include "_composer.html" %}
+
+<script>
+/* ================================================================
+   피드 화면 전용 상호작용 — 전부 flowFetch + DOM 갱신(무새로고침).
+   main.py의 GET /projects/{pid}(피드 목록) 쿼리는 카드별 담당자·참석자·하위업무·투표 항목까지는
+   내려주지 않아(피드 목록 성능 대비 최소 컬럼만 select) — main.py는 이 라운드 P0 단독 소유라 손댈 수
+   없으므로, 이 화면(B 소유)에서 GET /posts/{id}(상세 페이지, 역시 B 소유 post_detail.html) 를 한 번 더
+   읽어와 필요한 조각만 긁어와 채운다(hydrateCard). 백엔드 계약을 건드리지 않고 화면만으로 채우는 절충안.
+   ================================================================ */
+
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.card.post[data-post-id]').forEach(function (card) {
+    if (['task', 'schedule', 'vote'].includes(card.dataset.type)) hydrateCard(card);
+  });
+});
+
+async function hydrateCard(card) {
+  const id = card.dataset.postId;
+  let doc;
+  try {
+    const res = await fetch('/posts/' + id);
+    if (!res.ok) throw new Error('detail fetch failed');
+    doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+  } catch (e) {
+    card.querySelectorAll('[data-assignee-slot], [data-vote-slot], [data-more-attrs]').forEach(function (el) {
+      el.innerHTML = '<span class="hint">불러오지 못했습니다.</span>';
+    });
+    return;
+  }
+
+  const assigneeSlot = card.querySelector('[data-assignee-slot]');
+  if (assigneeSlot) {
+    const chips = doc.querySelectorAll('[data-assignee-list] .avatar-chip');
+    assigneeSlot.innerHTML = '';
+    if (chips.length) {
+      chips.forEach(function (chip) { assigneeSlot.appendChild(chip.cloneNode(true)); });
+    } else {
+      assigneeSlot.innerHTML = '<span class="hint">미지정</span>';
+    }
+  }
+
+  const moreAttrs = card.querySelector('[data-more-attrs]');
+  if (moreAttrs) {
+    const rows = doc.querySelectorAll('[data-attr-row]');
+    moreAttrs.innerHTML = '';
+    if (rows.length) {
+      rows.forEach(function (row) {
+        const dt = document.createElement('dt'); dt.textContent = row.dataset.attrName;
+        const dd = document.createElement('dd'); dd.textContent = row.dataset.attrValue || '미지정';
+        moreAttrs.appendChild(dt); moreAttrs.appendChild(dd);
+      });
+    } else {
+      moreAttrs.innerHTML = '<span class="hint">추가 항목 없음</span>';
+    }
+  }
+  const subList = card.querySelector('[data-subtask-list]');
+  if (subList) {
+    subList.innerHTML = '';
+    doc.querySelectorAll('[data-subtask-item]').forEach(function (li) { subList.appendChild(li.cloneNode(true)); });
+  }
+
+  const voteSlot = card.querySelector('[data-vote-slot]');
+  if (voteSlot) {
+    const items = doc.querySelectorAll('[data-vote-item]');
+    voteSlot.innerHTML = '';
+    if (items.length) {
+      items.forEach(function (li) { voteSlot.appendChild(li.cloneNode(true)); });
+    } else {
+      voteSlot.innerHTML = '<li class="hint">항목 없음</li>';
+    }
+  }
+}
+
+/* ---------- 상태 변경 — 새로고침 없이 ---------- */
+async function cardSetStatus(postId, selectEl) {
+  const value = selectEl.value;
+  let result;
+  try {
+    result = await flowFetch('/api/posts/' + postId + '/status', { value: value });
+  } catch (e) { return; }
+  const card = selectEl.closest('.card.post');
+  const dot = card.querySelector('[data-status-dot]');
+  if (dot) dot.style.background = result.color || '#8f9bb3';
+}
+
+/* ---------- 댓글작성 버튼 — 카드 하단 댓글 입력칸으로 스크롤 + 포커스 ---------- */
+function cardFocusComment(btn) {
+  const card = btn.closest('.card.post');
+  if (!card) return;
+  const input = card.querySelector('.comment-add-row input');
+  if (!input) return;
+  input.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  input.focus();
+}
+
+/* ---------- 좋아요 토글 — 새로고침 없이 ---------- */
+async function cardToggleLike(postId, btn) {
+  let result;
+  try {
+    result = await flowFetch('/api/posts/' + postId + '/like', {});
+  } catch (e) { return; }
+  btn.classList.toggle('on', result.liked);
+  btn.querySelector('[data-like-count]').textContent = result.like_count;
+}
+
+/* ---------- + 추가 항목 보기 ---------- */
+function cardToggleMore(btn) {
+  const card = btn.closest('.card.post');
+  const body = card.querySelector('[data-more-body]');
+  const open = body.hidden;
+  body.hidden = !open;
+  btn.classList.toggle('open', open);
+  btn.querySelector('[data-more-label]').textContent = open ? '접기' : '추가 항목 보기';
+}
+
+/* ---------- 카드 안 하위업무 추가 — 새로고침 없이 ---------- */
+async function cardAddSubtask(evt, parentId) {
+  evt.preventDefault();
+  const form = evt.target;
+  const input = form.querySelector('input[name="title"]');
+  const title = input.value.trim();
+  if (!title) return false;
+  const card = form.closest('.card.post');
+  const pid = card.dataset.pid;
+  let result;
+  try {
+    result = await flowFetch('/api/projects/' + pid + '/posts', { type: 'task', title: title, parent_post_id: parentId });
+  } catch (e) { return false; }
+  const list = card.querySelector('[data-subtask-list]');
+  const li = document.createElement('li');
+  const a = document.createElement('a');
+  a.href = '/posts/' + result.id;
+  a.textContent = (result.seq_no ? '#' + result.seq_no + ' ' : '') + title;
+  li.appendChild(a);
+  list.appendChild(li);
+  input.value = '';
+  toast('하위업무를 추가했습니다.');
+  return false;
+}
+
+/* ---------- 댓글/답글 — 새로고침 없이 ---------- */
+async function cardAddRemark(evt, postId) {
+  evt.preventDefault();
+  const form = evt.target;
+  const input = form.querySelector('input[name="body"]');
+  const body = input.value.trim();
+  if (!body) return false;
+  let result;
+  try {
+    result = await flowFetch('/api/posts/' + postId + '/remarks', { body: body });
+  } catch (e) { return false; }
+  const card = form.closest('.card.post');
+  const list = card.querySelector('[data-remarks-list]');
+  list.appendChild(buildMiniRemark(result.author, result.author_color, result.body));
+  ['[data-remark-total]', '[data-remark-count]'].forEach(function (sel) {
+    const el = card.querySelector(sel);
+    el.textContent = String(parseInt(el.textContent, 10) + 1);
+  });
+  input.value = '';
+  return false;
+}
+
+function buildMiniRemark(name, color, body) {
+  const li = document.createElement('li');
+  li.className = 'remark-mini';
+  const av = document.createElement('span');
+  av.className = 'avatar avatar-sm'; av.style.background = color; av.textContent = name.slice(0, 1);
+  const textWrap = document.createElement('div'); textWrap.className = 'remark-mini-text';
+  const nm = document.createElement('b'); nm.style.color = color; nm.textContent = name;
+  const bd = document.createElement('p'); bd.textContent = body;
+  textWrap.appendChild(nm); textWrap.appendChild(bd);
+  li.appendChild(av); li.appendChild(textWrap);
+  return li;
+}
+
+/* ---------- 글쓰기 모달 저장 성공 시 피드 맨 위에 새 카드 추가 — 새로고침 없이 ---------- */
+window.addPostToFeed = function (data) {
+  const emptyMsg = document.getElementById('feed-empty');
+  if (emptyMsg) emptyMsg.remove();
+  const list = document.getElementById('feed-list');
+  const card = document.createElement('div');
+  card.className = 'card post';
+  card.dataset.postId = data.id;
+  card.dataset.type = data.type;
+  card.dataset.pid = document.querySelector('#composer-modal').dataset.pid;
+  card.style.setProperty('--accent', TYPE_ACCENT[data.type] || '#5b6b8c');
+
+  const seqBadge = (data.type === 'task' && data.seq_no) ? '<span class="task-seq-badge">업무번호 ' + data.seq_no + '</span>' : '';
+  const bodyLine = data.body ? '<p class="body-preview"></p>' : '';
+
+  let extra = '';
+  if (data.type === 'task') {
+    const color = STATUS_COLOR[data.status] || '#8f9bb3';
+    extra += '<div class="task-fields-box">';
+    extra += '<div class="field-row"><span class="field-label">상태</span>' +
+      '<span class="status-select-wrap"><span class="dot" style="background:' + color + '"></span>' +
+      '<span class="hint">' + (data.status || '미지정') + '</span></span></div>';
+    extra += '<div class="field-row"><span class="field-label">담당자</span><span class="assignee-chip-list" data-new-assignee></span></div>';
+    extra += '</div>';
+  } else if (data.type === 'schedule') {
+    extra += '<div class="schedule-info"><div class="schedule-info-row"><span>' + (data.start_at || '') + ' ~ ' + (data.end_at || '') + '</span>' +
+      (data.all_day ? '<span class="badge-soft">하루 종일</span>' : '') + '</div>' +
+      (data.location ? '<div class="schedule-info-row"><span>' + data.location + '</span></div>' : '') +
+      '<div class="schedule-info-row"><span>' + data.remind_min + '분 전 미리 알림</span></div></div>';
+  } else if (data.type === 'vote') {
+    const items = (data.items || []).map(function (t) { return '<li>' + t + '</li>'; }).join('');
+    extra += '<div class="vote-info"><ul class="vote-item-list">' + items + '</ul><div class="vote-meta-row">' +
+      (data.close_at ? '<span class="vote-close">마감 ' + data.close_at + '</span>' : '') +
+      '<span class="vote-badges">' + (data.multi_select ? '<span class="badge-soft">복수선택</span>' : '') +
+      (data.anonymous ? '<span class="badge-soft">익명</span>' : '') + '</span></div></div>';
+  }
+
+  card.innerHTML =
+    '<div class="post-head"><span class="avatar" style="background:' + ME_COLOR + '">' + ME_NAME.slice(0, 1) + '</span>' +
+    '<div class="post-head-meta"><b class="post-author" style="color:' + ME_COLOR + '">' + ME_NAME + '</b>' +
+    '<span class="post-time">' + (data.created_at || '방금') + '</span></div>' +
+    '<span class="badge" style="background:' + (TYPE_ACCENT[data.type] || '#5b6b8c') + '">' + TYPE_LABEL[data.type] + '</span></div>' +
+    '<div class="post-title-row"><a class="post-title" href="/posts/' + data.id + '">' + escapeHtml(data.title || '') + '</a>' + seqBadge + '</div>' +
+    bodyLine + extra +
+    '<div class="action-bar"><button type="button" class="action-btn" onclick="cardToggleLike(' + data.id + ', this)">' +
+    ICON_LIKE + '<span>좋아요</span><span data-like-count class="action-count">0</span></button>' +
+    '<button type="button" class="action-btn" onclick="cardFocusComment(this)">' + ICON_COMMENT + '<span>댓글작성</span></button>' +
+    '<button type="button" class="action-btn" onclick="notReady(\'북마크\')">' + ICON_BOOKMARK + '<span>북마크</span></button>' +
+    '<button type="button" class="action-btn" onclick="notReady(\'다시 알림\')">' + ICON_REMIND + '<span>다시 알림</span></button>' +
+    '<span class="action-spacer"></span><span class="read-count">읽음 0</span></div>' +
+    '<div class="remarks-mini"><div class="remarks-tabs"><span class="remarks-tab on">전체 <b data-remark-total>0</b></span>' +
+    '<span class="remarks-tab">댓글 <b data-remark-count>0</b></span></div>' +
+    '<ul class="remarks-mini-list" data-remarks-list></ul>' +
+    '<form class="comment-add-row" onsubmit="return cardAddRemark(event, ' + data.id + ')">' +
+    '<span class="avatar avatar-sm" style="background:' + ME_COLOR + '">' + ME_NAME.slice(0, 1) + '</span>' +
+    '<input name="body" placeholder="' + ME_NAME + '(으)로 댓글 쓰기" maxlength="500" required><button type="submit" class="mini">댓글</button></form></div>';
+
+  if (bodyLine) card.querySelector('.body-preview').textContent = data.body.slice(0, 160);
+
+  if (data.type === 'task') {
+    const slot = card.querySelector('[data-new-assignee]');
+    if (data.assignee_ids && data.assignee_ids.length && slot) {
+      const opt = document.querySelector('#cp-task-assignee option[value="' + data.assignee_ids[0] + '"]');
+      const name = opt ? opt.textContent : '담당자';
+      slot.innerHTML = '<span class="chip avatar-chip" style="background:' + ME_COLOR + '">' +
+        '<span class="avatar avatar-xs" style="background:rgba(255,255,255,.3)">' + name.slice(0, 1) + '</span>' +
+        '<span class="name-text">' + name + '</span></span>';
+    } else if (slot) {
+      slot.innerHTML = '<span class="hint">미지정</span>';
+    }
+  }
+
+  list.insertBefore(card, list.firstChild);
+};
+
+const TYPE_LABEL = { post: '글', task: '업무', schedule: '일정', todo: '할 일', vote: '투표' };
+const TYPE_ACCENT = { post: '#5b6b8c', task: '#3366ff', schedule: '#00b383', todo: '#f2a600', vote: '#a855f7' };
+const ICON_LIKE = '<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11v9H4.7A1.7 1.7 0 013 18.3v-5.6A1.7 1.7 0 014.7 11z"/><path d="M7 11l4.1-7.3a1.5 1.5 0 012.9.8l-.7 4.4H18a2 2 0 011.9 2.6l-2.1 6.6a2 2 0 01-1.9 1.4H10a3 3 0 01-3-3"/></svg>';
+const ICON_BOOKMARK = '<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11v16l-5.5-4-5.5 4z"/></svg>';
+const ICON_REMIND = '<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.3"/><path d="M12 9.2V13l2.7 1.7"/><path d="M8.7 3.8L5.3 6.2M15.3 3.8l3.4 2.4"/></svg>';
+const ICON_COMMENT = '<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10.2H9.6L5 19.2v-3.5H4z"/></svg>';
+
+function escapeHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

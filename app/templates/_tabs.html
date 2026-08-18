@@ -1,0 +1,157 @@
+{% from "_icons.html" import icon %}
+{#
+  프로젝트 머리띠 + 탭 줄 — 프로젝트 안 화면(피드·업무·간트·캘린더·파일·알림·인사이트·EAV검증) 전부가 이 partial을 include한다.
+  그래서 여기서 쓰는 변수는 어느 라우트에서나 항상 있는 것만 쓴다: project, me, tab.
+  (members는 라우트에 따라 없는 경우가 있어(간트/캘린더/파일/알림/인사이트) 일부러 안 쓴다.)
+  기준표.md 0번 공통 절 [눈](꼭 필요) "프로젝트 머리띠" 항목 — flowcap_12·13 상단 배치 대조.
+#}
+{# base.html 사이드바 팔레트와 동일한 배열(순서까지) — 같은 프로젝트는 사이드바 칩과 여기 머리띠가 같은 색이어야 함 #}
+{% set proj_palette = ['#e5484d', '#1f6feb', '#f2b705', '#2f9e44', '#f76b15', '#ec4899'] %}
+{% set proj_accent = proj_palette[project['id'] % 6] %}
+<div class="project-panel" style="--proj-accent:{{ proj_accent }}">
+  <div class="proj-head">
+    <span class="proj-icon" style="background:{{ proj_accent }}" aria-hidden="true">{{ project['title']|trim|first }}</span>
+    <div class="proj-head-info">
+      <div class="proj-title-row">
+        <h1>{{ project['title'] }}</h1>
+        <button type="button" class="icon-btn icon-btn-sm" title="즐겨찾기" onclick="notReady('즐겨찾기')">{{ icon('star', size=16) }}</button>
+        <button type="button" class="icon-btn icon-btn-sm" title="더보기" onclick="notReady('메뉴')">{{ icon('dots', size=16) }}</button>
+      </div>
+      {% if project['descr'] %}<p class="descr">{{ project['descr'] }}</p>{% endif %}
+    </div>
+    <div class="proj-head-right">
+      <span class="chip me-pill" style="background:{{ me['profile_color'] }}" title="{{ me['name'] }}">
+        <span class="avatar avatar-xs" style="background:rgba(255,255,255,.32)">{{ me['name']|first }}</span>{{ me['name'] }}{{ icon('caret', size=11) }}
+      </span>
+      <div class="invite-wrap">
+        <button type="button" class="invite-btn" onclick="openInvitePopover({{ project['id'] }})">{{ icon('plus', size=13) }}초대하기</button>
+        <div class="invite-popover" id="invite-popover" hidden>
+          <div class="invite-pop-head">
+            <span>초대 링크</span>
+            <button type="button" class="icon-btn icon-btn-sm" title="닫기" aria-label="닫기" onclick="closeInvitePopover()">{{ icon('x', size=14) }}</button>
+          </div>
+          <p class="invite-pop-hint">이 링크를 받은 사람은 이름만 입력하면 이 프로젝트에 바로 참여합니다. 7일간 유효합니다.</p>
+          <p class="invite-pop-hint invite-pop-limit">flow-clone 시범 서비스는 인원 5명까지만 씁니다.</p>
+          <div class="invite-pop-row">
+            <input type="text" id="invite-link-input" readonly onclick="this.select()" value="">
+            <button type="button" class="invite-copy-btn" onclick="copyInviteLink()">{{ icon('copy', size=13) }}복사</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <a href="/projects/{{ project['id'] }}" class="{{ 'on' if tab == 'feed' }}">피드</a>
+    <a href="/projects/{{ project['id'] }}/board" class="{{ 'on' if tab == 'board' }}">업무</a>
+    <a href="/projects/{{ project['id'] }}/gantt" class="{{ 'on' if tab == 'gantt' }}">간트차트</a>
+    <a href="/projects/{{ project['id'] }}/calendar" class="{{ 'on' if tab == 'calendar' }}">캘린더</a>
+    <a href="/projects/{{ project['id'] }}/files" class="{{ 'on' if tab == 'files' }}">파일</a>
+    <a href="/projects/{{ project['id'] }}/noti" class="{{ 'on' if tab == 'noti' }}">알림</a>
+    <a href="/projects/{{ project['id'] }}/insight" class="{{ 'on' if tab == 'insight' }}">인사이트</a>
+  </nav>
+</div>
+<style>
+/* _tabs.html 전용 — 이 partial을 include하는 모든 화면(피드/업무/간트/캘린더/파일/알림/인사이트/EAV)에 적용된다.
+   .project-panel/.proj-head/.tabs 자체의 배경·테두리·여백은 style.css(공용)가 이미 그려 두고, 여기서는
+   머리띠 안쪽 배치(아이콘+제목+별+메뉴 / 역할 알약+초대 버튼)만 보탠다. */
+.proj-head { display: flex; align-items: flex-start; gap: 14px; }
+.proj-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 17px;
+  box-shadow: 0 2px 6px rgba(23, 32, 66, 0.15);
+}
+.proj-head-info { flex: 1; min-width: 0; }
+.proj-title-row { display: flex; align-items: center; gap: 2px; }
+.proj-title-row h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-btn-sm { width: 26px; height: 26px; color: var(--color-text-tertiary); }
+
+.proj-head-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding-top: 2px;
+}
+.me-pill {
+  cursor: default;
+  padding-left: 4px;
+}
+.me-pill .avatar { box-shadow: none; margin-right: 1px; }
+.invite-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+}
+@media (max-width: 640px) {
+  .proj-head { flex-wrap: wrap; }
+  .proj-head-right { margin-left: 0; flex-basis: 100%; }
+}
+
+/* ---------- 초대 링크 팝오버 — 초대하기 버튼 바로 아래, 새로고침 없이 링크를 만들어 보여준다 ---------- */
+.invite-wrap { position: relative; }
+.invite-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-4);
+  z-index: 30;
+  text-align: left;
+}
+.invite-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 13.5px;
+  margin-bottom: var(--space-2);
+}
+.invite-pop-hint { font-size: 12.5px; color: var(--color-text-tertiary); margin: 0 0 var(--space-3); line-height: 1.5; }
+.invite-pop-limit { font-weight: 700; color: var(--color-text-secondary); margin-top: -6px; }
+.invite-pop-row { display: flex; gap: 6px; }
+.invite-pop-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-muted);
+}
+.invite-copy-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.invite-copy-btn:hover { background: var(--color-primary-hover); }
+@media (max-width: 640px) {
+  .invite-popover { right: -8px; }
+}
+</style>

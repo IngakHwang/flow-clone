@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ project['title'] }} — 알림{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/pages.css">{% endblock %}
+{% block content %}
+{% include "_tabs.html" %}
+{% if not notes %}
+<div class="gd-empty-wrap">
+  <span class="gd-empty-illust">{{ icon('bell', size=64) }}</span>
+  <p><b>이 프로젝트에서 생긴 내 알림이 아직 없습니다.</b><br>
+    담당자로 지정되거나, 담당한 업무에 댓글이 달리면 이곳에 모입니다. 전체 알림은 상단바 종 아이콘에서 볼 수 있습니다.</p>
+</div>
+{% else %}
+<div class="gd-recent-list">
+  {% for n in notes %}
+  <a class="gd-recent-item{{ ' gd-noti-unread' if not n['is_read'] }}" href="/posts/{{ n['post_id'] }}">
+    <span class="avatar" style="background:{{ n['actor_color'] }}">{{ n['actor'][0] }}</span>
+    <span class="gd-recent-main">
+      <span class="gd-recent-title">{{ n['body'] }}</span>
+      <span class="gd-recent-meta">{{ n['post_title'] }} · {{ n['created_at'] }}</span>
+    </span>
+    {% if not n['is_read'] %}<span class="gd-noti-dot" aria-hidden="true" title="읽지 않음"></span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

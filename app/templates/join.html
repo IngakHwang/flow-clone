@@ -1,0 +1,114 @@
+{% from "_icons.html" import container_mark %}
+<!doctype html>
+{#
+  초대 참여 화면 — 로그인 전 화면이라 base.html(사이드바·상단바)을 안 쓰고 독립된 카드 하나로 둔다.
+  실물 flow처럼 워크스페이스명(flow-clone)이 가장 크게 보이고, flow-clone 표기는 맨 아래 정직성 각주로만 둔다.
+  상태 4가지(state): valid(참여 폼) · used(이미 씀) · expired(기한 지남) · invalid(그런 토큰 없음).
+#}
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flow-clone 워크스페이스 초대 — flow-clone</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+/* join 화면 전용 — 사이드바 없이 폰 폭 우선으로 가운데 카드 하나만 둔다. */
+body.join-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--space-5) var(--space-4);
+}
+.join-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+}
+.join-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto var(--space-3);
+  box-shadow: var(--shadow-sm);
+}
+.join-workspace.mp-word {
+  font-size: 24px;
+  margin-bottom: var(--space-1);
+}
+.join-title { font-size: 15.5px; font-weight: 700; margin: 0 0 var(--space-2); color: var(--color-text); }
+.join-inviter { color: var(--color-text-secondary); font-size: 13.5px; margin: 0 0 var(--space-5); line-height: 1.6; }
+.join-card form { display: flex; flex-direction: column; gap: var(--space-3); }
+.join-card input[type="text"] {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font-size: 14.5px;
+  font-family: inherit;
+  color: var(--color-text);
+}
+.join-card input[type="text"]:focus { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.join-card button {
+  width: 100%;
+  padding: 11px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+.join-card button:hover { background: var(--color-primary-hover); }
+.join-error { color: var(--color-danger); font-size: 13px; margin: -4px 0 0; text-align: left; }
+.join-brand-foot {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: 11.5px;
+  color: var(--color-text-tertiary);
+}
+</style>
+</head>
+<body class="join-body">
+<div class="join-card">
+  <div class="join-mark" aria-hidden="true">{{ container_mark(24) }}</div>
+  <div class="join-workspace mp-word" aria-label="FLOW-CLONE">
+    <span class="mp-word-slice mp-top">FLOW-CLONE</span>
+    <span class="mp-word-slice mp-bottom">FLOW-CLONE</span>
+  </div>
+
+  {% if state == 'valid' %}
+    <p class="join-title">{{ invite['project_title'] }}에 초대되었습니다</p>
+    <p class="join-inviter">{{ invite['inviter_name'] }}님이 이 프로젝트로 초대했습니다.<br>이름만 입력하면 바로 참여할 수 있습니다.</p>
+    <form method="post" action="/join/{{ invite['token'] }}">
+      {% if error %}<p class="join-error">{{ error }}</p>{% endif %}
+      <input type="text" name="name" placeholder="이름 입력 (최대 20자)" maxlength="20" required autofocus autocomplete="name">
+      <button type="submit">참여하기</button>
+    </form>
+  {% elif state == 'used' %}
+    <p class="join-title">이미 사용된 초대 링크입니다</p>
+    <p class="join-inviter">이 링크는 다른 사람이 참여할 때 이미 쓰였습니다.<br>초대한 사람에게 새 링크를 요청해 주세요.</p>
+  {% elif state == 'expired' %}
+    <p class="join-title">기간이 지난 초대 링크입니다</p>
+    <p class="join-inviter">이 초대 링크는 만든 지 {{ INVITE_TTL_DAYS }}일이 지나 더 이상 쓸 수 없습니다.<br>초대한 사람에게 새 링크를 요청해 주세요.</p>
+  {% else %}
+    <p class="join-title">유효하지 않은 초대 링크입니다</p>
+    <p class="join-inviter">주소를 다시 확인해 주세요.</p>
+  {% endif %}
+
+  <div class="join-brand-foot">flow-clone(추정 ERD 검증 실험 · AI 제작 · 수익화 안 함)이 만든 flow-clone 워크스페이스입니다.</div>
+</div>
+</body>
+</html>

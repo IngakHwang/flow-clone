@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ project['title'] }} — 간트{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/pages.css">{% endblock %}
+{% block content %}
+{% include "_tabs.html" %}
+{% set avatar_palette = ['#3366ff', '#12b886', '#f2a600', '#e5484d', '#a855f7', '#0ea5e9'] %}
+{% set STATUS_VAR = {'대기': 'var(--status-wait)', '진행': 'var(--status-progress)', '피드백': 'var(--status-feedback)', '완료': 'var(--status-done)'} %}
+<p class="hint"><span class="page-head-icon">{{ icon('gantt') }}</span> 이 프로젝트 업무를 시작~마감 날짜에 맞춰 늘어놓습니다. 빨간 세로선 = 오늘({{ today }}).</p>
+
+{% if not tasks %}
+<p class="empty">아직 업무가 없습니다 — 업무 탭에서 업무를 추가하면 여기 나타납니다.</p>
+{% else %}
+<div class="gd-gantt" style="--gd-name-w:200px; --gd-day-w:{{ day_width_pct }}%;">
+  <div class="gd-gantt-inner">
+    <div class="gd-gantt-row head gd-gantt-head-months">
+      <div class="gd-gantt-head-label">{{ window_start }} ~ {{ window_end }}</div>
+      <div class="gd-track gd-track-months">
+        {% for m in month_ticks %}
+        <span class="gd-month-seg" style="left:{{ m.left }}%; width:{{ m.width }}%;">{{ m.label }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="gd-gantt-row head gd-gantt-head-days">
+      <div>업무명</div>
+      <div class="gd-track gd-track-days">
+        {% for tk in day_ticks %}
+        <span class="gd-day-tick{{ ' sun' if tk.is_sunday }}{{ ' sat' if tk.is_saturday }}{{ ' today' if tk.is_today }}"
+              style="left:{{ tk.pct }}%;">{{ tk.label }}</span>
+        {% endfor %}
+        <span class="gd-today-line" style="left:{{ today_pct }}%;"></span>
+      </div>
+    </div>
+    {% for t in tasks %}
+    <div class="gd-gantt-row">
+      <div class="gd-gantt-name">
+        <span class="seq">#{{ t['seq_no'] }}</span> <a href="/posts/{{ t['id'] }}">{{ t['title'] }}</a>
+        {% if t['assignees'] %}
+        <span class="gd-gantt-sub">
+          <span class="gd-assignees gd-assignees-sm">
+            {% for nm in t['assignees'].split(', ') %}<span class="avatar" style="background:{{ avatar_palette[(nm | length) % 6] }}" title="{{ nm }}">{{ nm | first }}</span>{% endfor %}
+          </span>
+        </span>
+        {% endif %}
+      </div>
+      <div class="gd-track">
+        <span class="gd-today-line" style="left:{{ today_pct }}%;"></span>
+        {% if t['bar_left_pct'] is not none %}
+        <span class="gd-bar" title="{{ t['start_date'] or '' }} ~ {{ t['due'] or '' }}"
+              style="left:{{ t['bar_left_pct'] }}%; width:{{ t['bar_width_pct'] }}%; background:{{ STATUS_VAR.get(t['status'], 'var(--color-primary)') }};"></span>
+        {% else %}
+        <span class="gd-nobar">기간 없음</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

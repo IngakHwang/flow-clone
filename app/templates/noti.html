@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}알림 — flow-clone{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/pages.css">{% endblock %}
+{% block content %}
+<h1><span class="page-head-icon">{{ icon('bell') }}</span> 알림</h1>
+<p class="hint">담당자로 지정되거나, 내가 담당한 업무에 댓글이 달리면 여기 모입니다 — 이 화면을 열면 안 읽은 알림이 전부 읽음 처리됩니다.</p>
+
+<div class="push-panel" id="push-panel" data-vapid-key="{{ vapid_public_key }}">
+  <div class="push-panel-text">
+    <div class="push-panel-title">폰 알림</div>
+    <div class="push-panel-desc" id="push-panel-desc">확인하는 중입니다…</div>
+  </div>
+  <button type="button" class="push-btn" id="push-toggle-btn" hidden>폰 알림 켜기</button>
+</div>
+
+{% if not notes %}
+<div class="gd-empty-wrap">
+  <span class="gd-empty-illust">{{ icon('bell', size=64) }}</span>
+  <p><b>아직 온 알림이 없습니다.</b><br>담당자로 지정되거나, 담당한 업무에 댓글이 달리면 이곳에 모입니다.</p>
+</div>
+{% else %}
+<div class="gd-recent-list">
+  {% for n in notes %}
+  <a class="gd-recent-item{{ ' gd-noti-unread' if not n['is_read'] }}" href="/posts/{{ n['post_id'] }}">
+    <span class="avatar" style="background:{{ n['actor_color'] }}">{{ n['actor'][0] }}</span>
+    <span class="gd-recent-main">
+      <span class="gd-recent-title">{{ n['body'] }}</span>
+      <span class="gd-recent-meta">{{ n['post_title'] }} · {{ n['created_at'] }}</span>
+    </span>
+    {% if not n['is_read'] %}<span class="gd-noti-dot" aria-hidden="true" title="읽지 않음"></span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+{% block page_js %}<script src="/static/push.js"></script>{% endblock %}

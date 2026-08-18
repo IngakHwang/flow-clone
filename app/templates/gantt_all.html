@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, container_chip %}
+{% block title %}전체 간트 — flow-clone{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/pages.css">{% endblock %}
+{% block content %}
+{# 프로젝트 색(칩)은 새 컨테이너 팔레트, 아바타색(이름 길이 기반 폴백)은 기존 팔레트 그대로 — 서로 다른 용도라 분리 #}
+{% set proj_palette = ['#e5484d', '#1f6feb', '#f2b705', '#2f9e44', '#f76b15', '#ec4899'] %}
+{% set avatar_palette = ['#3366ff', '#12b886', '#f2a600', '#e5484d', '#a855f7', '#0ea5e9'] %}
+{% set STATUS_VAR = {'대기': 'var(--status-wait)', '진행': 'var(--status-progress)', '피드백': 'var(--status-feedback)', '완료': 'var(--status-done)'} %}
+<h1><span class="page-head-icon">{{ icon('gantt') }}</span> 전체 간트</h1>
+<p class="hint">모든 프로젝트 업무를 시작~마감 날짜에 맞춰 늘어놓습니다. 빨간 세로선 = 오늘({{ today }}).
+   시작일·마감일이 둘 다 없는 업무는 기간 띠 없이 목록에만 나옵니다.</p>
+
+{% if not tasks %}
+<p class="empty">아직 업무가 없습니다.</p>
+{% else %}
+<div class="gd-gantt" style="--gd-name-w:240px; --gd-day-w:{{ day_width_pct }}%;">
+  <div class="gd-gantt-inner">
+    <div class="gd-gantt-row head gd-gantt-head-months">
+      <div class="gd-gantt-head-label">{{ window_start }} ~ {{ window_end }}</div>
+      <div class="gd-track gd-track-months">
+        {% for m in month_ticks %}
+        <span class="gd-month-seg" style="left:{{ m.left }}%; width:{{ m.width }}%;">{{ m.label }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="gd-gantt-row head gd-gantt-head-days">
+      <div>업무명</div>
+      <div class="gd-track gd-track-days">
+        {% for tk in day_ticks %}
+        <span class="gd-day-tick{{ ' sun' if tk.is_sunday }}{{ ' sat' if tk.is_saturday }}{{ ' today' if tk.is_today }}"
+              style="left:{{ tk.pct }}%;">{{ tk.label }}</span>
+        {% endfor %}
+        <span class="gd-today-line" style="left:{{ today_pct }}%;"></span>
+      </div>
+    </div>
+    {% for t in tasks %}
+    <div class="gd-gantt-row">
+      <div class="gd-gantt-name">
+        <span class="seq">#{{ t['seq_no'] }}</span> <a href="/posts/{{ t['id'] }}">{{ t['title'] }}</a>
+        <span class="gd-gantt-sub">
+          <span class="proj-name-sm">{{ container_chip(proj_palette[t['project_id'] % 6], 10, 'proj-chip-sm') }}{{ t['project_title'] }}</span>
+          {% if t['assignees'] %}
+          <span class="gd-assignees gd-assignees-sm">
+            {% for nm in t['assignees'].split(', ') %}<span class="avatar" style="background:{{ avatar_palette[(nm | length) % 6] }}" title="{{ nm }}">{{ nm | first }}</span>{% endfor %}
+          </span>
+          {% endif %}
+        </span>
+      </div>
+      <div class="gd-track">
+        <span class="gd-today-line" style="left:{{ today_pct }}%;"></span>
+        {% if t['bar_left_pct'] is not none %}
+        <span class="gd-bar" title="{{ t['start_date'] or '' }} ~ {{ t['due'] or '' }}"
+              style="left:{{ t['bar_left_pct'] }}%; width:{{ t['bar_width_pct'] }}%; background:{{ STATUS_VAR.get(t['status'], 'var(--color-primary)') }};"></span>
+        {% else %}
+        <span class="gd-nobar">기간 없음</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}
